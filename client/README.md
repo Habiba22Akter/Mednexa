@@ -1,6 +1,6 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa specialist-care platform. Its responsive shared navbar pairs the Mednexa name with a teal HeartPulse healthcare icon, links to Home, Find Specialists, Clinics & Departments, How It Works, and AI Health Assistant, and shows prominent Login and Register buttons when signed out. Login and registration support Google OAuth when server credentials are configured; email/password submission remains UI-only and form values are not sent or stored.
+The client is a Next.js App Router application for the Mednexa specialist-care platform. Its responsive shared navbar pairs the Mednexa name with a teal HeartPulse healthcare icon, links to Home, Find Specialists, Clinics & Departments, How It Works, and AI Health Assistant, and shows prominent Login and Register buttons when signed out. Login and registration support email/password and Google OAuth through the server; session JWTs are stored in HttpOnly cookies.
 
 ## Local setup
 
@@ -12,6 +12,7 @@ npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000). Set `NEXT_PUBLIC_API_URL` in `.env.local` to the server API base URL, normally `http://localhost:5001/api`.
+For JWT/email authentication and Google OAuth setup, follow the manual steps in [the server README](../server/README.md).
 
 ## Backend API currently available
 
@@ -34,9 +35,9 @@ Read [the server README](../server/README.md) for backend setup, MongoDB configu
 - `/clinics-departments` — Browse supported department categories; clinic listings await provider data.
 - `/how-it-works` — Overview of the planned discovery and appointment journey.
 - `/ai-health-assistant` — Assistant information and safety notice; AI responses are not implemented yet.
-- `/login` and `/register` — Google sign-in/account creation plus UI-only email/password forms.
+- `/login` and `/register` — Email/password sign-in and account creation, plus Google sign-in/account creation.
 
-Next phases: doctor profiles and operator onboarding; email/password authentication and role-based route protection; availability slots and collision-safe bookings; payments; patient/operator/admin dashboards, prescriptions, and analytics; clinic listings; AI integration; tests and deployment verification.
+Next phases: doctor profiles and operator onboarding; role-based route protection and operator verification; availability slots and collision-safe bookings; payments; patient/operator/admin dashboards, prescriptions, and analytics; clinic listings; AI integration; tests and deployment verification.
 
 ## Validation
 

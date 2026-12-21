@@ -9,7 +9,13 @@ cd server
 npm install
 ```
 
-Create a `server/.env` file from `.env.example` and set your Atlas and Google OAuth values:
+From the `server` directory, create `server/.env` from the template:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set your Atlas and Google OAuth values in `server/.env`:
 
 ```text
 DB_USERNAME=your-atlas-username
@@ -22,18 +28,38 @@ GOOGLE_CALLBACK_URL=http://localhost:5001/api/v1/auth/google/callback
 JWT_SECRET=at-least-32-random-bytes
 ```
 
-In Google Cloud Console, create an OAuth 2.0 Web application client and add the `GOOGLE_CALLBACK_URL` value to its authorized redirect URIs. Keep the client secret and JWT secret only in `server/.env`; never commit them. In MongoDB Atlas, create a database user and allow the development machine in Network Access. Start the server with `npm run dev`; it connects to MongoDB before accepting requests.
+Generate a session secret with:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Manual Google setup:
+
+1. In Google Cloud Console, configure the OAuth consent screen and add your account as a test user if the app remains in Testing.
+2. Create an OAuth 2.0 client with application type **Web application**.
+3. Add `http://localhost:5001/api/v1/auth/google/callback` as an authorized redirect URI. For deployment, add the deployed callback URL as well and update `GOOGLE_CALLBACK_URL`.
+4. Copy the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`.
+5. Generate `JWT_SECRET` using the command above, then restart the API.
+
+Keep the client secret and JWT secret only in `server/.env`; never commit them or expose the Google client secret through `NEXT_PUBLIC_*`.
+
+In MongoDB Atlas, create a database user and allow the development machine in Network Access. Ensure the client `.env.local` has `NEXT_PUBLIC_API_URL=http://localhost:5001/api`. Start the API with `npm run dev` from `server`, then start the client with `npm run dev` from `client`. The first successful account operation creates the `users` collection and its unique email/Google ID indexes.
 
 ## Available endpoints
 
 - `GET /api/v1/health` returns API health and a timestamp.
 - `GET /api/v1/doctors` searches the `doctors` collection.
-- `GET /api/v1/auth/google` starts Google OAuth (`mode=login` or `mode=register`; registration accepts `role=patient` or `role=operator`).
+- `POST /api/v1/auth/register` creates an email/password account and sets a JWT session cookie.
+- `POST /api/v1/auth/login` verifies an email/password account and sets a JWT session cookie.
+- `POST /api/v1/auth/google` starts Google OAuth (`mode=login` or `mode=register`; registration accepts `role=patient` or `role=operator`) and returns the provider authorization URL.
 - `GET /api/v1/auth/google/callback` verifies Google's response, creates or updates the Google account in `users`, and sets a signed HttpOnly session cookie.
 - `GET /api/v1/auth/me` returns the current session user, if any.
 - `POST /api/v1/auth/logout` clears the session cookie.
 
-OAuth uses a short-lived HttpOnly state cookie to validate the callback and a 7-day HttpOnly JWT session cookie. Google accounts must have a verified email. New accounts are saved in MongoDB; repeated Google sign-ins keep the account's existing role. Email/password form submission is not implemented.
+Registration requires a name, valid email, password with at least 6 characters including uppercase and lowercase letters, and optional patient/operator role and profile image URL. Passwords are validated and hashed with bcrypt before storage. Newly registered operator accounts have `operatorStatus: "pending"` until an admin verification feature is added. Authentication uses a 7-day JWT in an HttpOnly, SameSite cookie. Credential endpoints require the configured frontend Origin and are rate-limited. OAuth start requires the configured frontend Origin and uses a short-lived HttpOnly state cookie to validate the callback; Google accounts must have a verified email. A verified Google email can link to an existing account; repeated Google sign-ins keep the account's existing role.
+
+For production, use HTTPS and a strong random `JWT_SECRET` (at least 32 bytes). If the frontend and API are on separate hosts, configure `CLIENT_URL` as the exact frontend origin and the OAuth callback as the exact backend URL in Google Cloud Console. The API enables credentialed CORS only for that origin.
 
 Doctor search supports `department` and `location` (case-insensitive partial matching), `minFee`, `maxFee`, `page`, `limit` (1-100), `sortBy` (`name`, `consultationFee`, or `rating`), and `sortOrder` (`asc` or `desc`). Invalid query values return a JSON 400 response. Results include `data` and pagination metadata.
 

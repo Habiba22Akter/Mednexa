@@ -1,16 +1,27 @@
 import { OAuth2Client } from "google-auth-library";
 import { SignJWT, jwtVerify } from "jose";
+import { compare, hash } from "bcryptjs";
+import { MongoServerError, type WithId } from "mongodb";
 import type { Request } from "express";
 import {
+  createPasswordAccount,
+  findAuthAccountByEmail,
   findAuthAccountById,
   upsertGoogleAccount,
   type AccountRole,
+  type AuthAccount,
 } from "./auth.model.ts";
 
-const SESSION_COOKIE = "mednexa_session";
-const OAUTH_STATE_COOKIE = "mednexa_oauth_state";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 const OAUTH_STATE_MAX_AGE_SECONDS = 60 * 10;
+
+function getSessionCookieName() {
+  return isProduction() ? "__Host-mednexa_session" : "mednexa_session";
+}
+
+function getOAuthStateCookieName() {
+  return isProduction() ? "__Host-mednexa_oauth_state" : "mednexa_oauth_state";
+}
 
 export type OAuthMode = "login" | "register";
 
@@ -26,7 +37,39 @@ export interface PublicAuthAccount {
   name: string;
   email: string;
   role: AccountRole;
+  operatorStatus?: "pending" | "verified" | "rejected";
   profileImageUrl?: string;
+}
+
+export function toPublicAuthAccount(account: WithId<AuthAccount>): PublicAuthAccount {
+  return {
+    id: account._id.toHexString(),
+    name: account.name,
+    email: account.email,
+    role: account.role,
+    operatorStatus: account.operatorStatus,
+    profileImageUrl: account.profileImageUrl,
+  };
+}
+
+export class AuthRequestError extends Error {
+  public readonly statusCode: number;
+
+  constructor(
+    message: string,
+    statusCode: number,
+  ) {
+    super(message);
+    this.name = "AuthRequestError";
+    this.statusCode = statusCode;
+  }
+}
+
+let dummyPasswordHash: Promise<string> | undefined;
+
+function getDummyPasswordHash() {
+  dummyPasswordHash ??= hash("mednexa-invalid-login-placeholder", 12);
+  return dummyPasswordHash;
 }
 
 function isProduction() {
@@ -35,27 +78,28 @@ function isProduction() {
 
 function serializeCookie(name: string, value: string, maxAge: number) {
   const secure = isProduction() ? "; Secure" : "";
-  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+  const sameSite = isProduction() ? "None" : "Lax";
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAge}${secure}`;
 }
 
 export function getOAuthStateCookie(state: string, mode: OAuthMode, role: AccountRole) {
   return serializeCookie(
-    OAUTH_STATE_COOKIE,
+    getOAuthStateCookieName(),
     `${state}.${mode}.${role}`,
     OAUTH_STATE_MAX_AGE_SECONDS,
   );
 }
 
 export function clearOAuthStateCookie() {
-  return serializeCookie(OAUTH_STATE_COOKIE, "", 0);
+  return serializeCookie(getOAuthStateCookieName(), "", 0);
 }
 
 export function setSessionCookie(token: string) {
-  return serializeCookie(SESSION_COOKIE, token, SESSION_MAX_AGE_SECONDS);
+  return serializeCookie(getSessionCookieName(), token, SESSION_MAX_AGE_SECONDS);
 }
 
 export function clearSessionCookie() {
-  return serializeCookie(SESSION_COOKIE, "", 0);
+  return serializeCookie(getSessionCookieName(), "", 0);
 }
 
 function readCookie(request: Request, name: string): string | undefined {
@@ -75,7 +119,7 @@ function readCookie(request: Request, name: string): string | undefined {
 export function readOAuthStateCookie(
   request: Request,
 ): { state: string; mode: OAuthMode; role: AccountRole } | null {
-  const value = readCookie(request, OAUTH_STATE_COOKIE);
+  const value = readCookie(request, getOAuthStateCookieName());
   if (!value) return null;
 
   const parts = value.split(".");
@@ -93,7 +137,7 @@ export function readOAuthStateCookie(
 }
 
 export function readSessionCookie(request: Request) {
-  return readCookie(request, SESSION_COOKIE);
+  return readCookie(request, getSessionCookieName());
 }
 
 export function createOAuthClient() {
@@ -118,6 +162,116 @@ export function createGoogleAuthorizationUrl(state: string) {
     scope: ["openid", "email", "profile"],
     state,
   });
+}
+
+export function assertSessionConfiguration() {
+  getSessionSecret();
+}
+
+function readObject(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new AuthRequestError("Request body must be a JSON object.", 400);
+  }
+  return value as Record<string, unknown>;
+}
+
+function readRequiredString(
+  value: unknown,
+  field: string,
+  maxLength: number,
+): string {
+  if (typeof value !== "string" || !value.trim() || value.length > maxLength) {
+    throw new AuthRequestError(`${field} is required and must be at most ${maxLength} characters.`, 400);
+  }
+  return value.trim();
+}
+
+function normalizeEmail(value: unknown) {
+  const email = readRequiredString(value, "Email", 254).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new AuthRequestError("Enter a valid email address.", 400);
+  }
+  return email;
+}
+
+function readProfileImageUrl(value: unknown) {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string") {
+    throw new AuthRequestError("Profile image URL must be a valid HTTP or HTTPS URL.", 400);
+  }
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") {
+      throw new Error("Unsupported protocol.");
+    }
+    return url.toString();
+  } catch {
+    throw new AuthRequestError("Profile image URL must be a valid HTTP or HTTPS URL.", 400);
+  }
+}
+
+export async function registerWithPassword(input: unknown): Promise<WithId<AuthAccount>> {
+  const body = readObject(input);
+  const name = readRequiredString(body.name, "Name", 100);
+  const email = normalizeEmail(body.email);
+  const password = body.password;
+  if (
+    typeof password !== "string" ||
+    password.length < 6 ||
+    !/[a-z]/.test(password) ||
+    !/[A-Z]/.test(password) ||
+    Buffer.byteLength(password, "utf8") > 72
+  ) {
+    throw new AuthRequestError(
+      "Password must be 6-72 bytes and include at least one uppercase and one lowercase letter.",
+      400,
+    );
+  }
+
+  const roleValue = body.role ?? "patient";
+  if (roleValue !== "patient" && roleValue !== "operator") {
+    throw new AuthRequestError("Role must be patient or operator.", 400);
+  }
+
+  const profileImageUrl = readProfileImageUrl(body.profileImageUrl);
+  const passwordHash = await hash(password, 12);
+  try {
+    const account = await createPasswordAccount({
+      name,
+      email,
+      passwordHash,
+      role: roleValue,
+      ...(profileImageUrl ? { profileImageUrl } : {}),
+    });
+    return account;
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11000) {
+      throw new AuthRequestError("An account with this email already exists.", 409);
+    }
+    throw error;
+  }
+}
+
+export async function loginWithPassword(input: unknown): Promise<WithId<AuthAccount>> {
+  const body = readObject(input);
+  const email = normalizeEmail(body.email);
+  if (
+    typeof body.password !== "string" ||
+    body.password.length === 0 ||
+    Buffer.byteLength(body.password, "utf8") > 72
+  ) {
+    throw new AuthRequestError("Password must be provided and no longer than 72 bytes.", 400);
+  }
+
+  const account = await findAuthAccountByEmail(email);
+  const matches = await compare(
+    body.password,
+    account?.passwordHash ?? (await getDummyPasswordHash()),
+  );
+  if (!account?.passwordHash || !matches) {
+    throw new AuthRequestError("Invalid email or password.", 401);
+  }
+  return account;
 }
 
 export async function signInWithGoogle(code: string, role: AccountRole) {
@@ -184,11 +338,5 @@ export async function getSessionAccount(token: string): Promise<PublicAuthAccoun
   const account = await findAuthAccountById(subject);
   if (!account) return null;
 
-  return {
-    id: account._id.toHexString(),
-    name: account.name,
-    email: account.email,
-    role: account.role,
-    profileImageUrl: account.profileImageUrl,
-  };
+  return toPublicAuthAccount(account);
 }

@@ -10,6 +10,7 @@ interface AuthUser {
   name: string;
   email: string;
   role: string;
+  operatorStatus?: "pending" | "verified" | "rejected";
   profileImageUrl?: string;
 }
 
@@ -65,7 +66,12 @@ export default function AuthActions() {
       <div className="flex shrink-0 items-center gap-3">
         <div className="hidden text-right sm:block">
           <p className="max-w-36 truncate text-sm font-semibold text-slate-800">{user.name}</p>
-          <p className="text-xs text-teal-700">{roleLabel(user.role)}</p>
+          <p className="text-xs text-teal-700">
+            {roleLabel(user.role)}
+            {user.role === "operator" && user.operatorStatus === "pending"
+              ? " · Pending verification"
+              : ""}
+          </p>
         </div>
         <button
           type="button"

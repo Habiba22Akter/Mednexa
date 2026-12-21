@@ -2,16 +2,21 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request, Response } from "express";
 import {
   AuthConfigurationError,
+  AuthRequestError,
+  assertSessionConfiguration,
   clearOAuthStateCookie,
   clearSessionCookie,
   createGoogleAuthorizationUrl,
   createSessionToken,
   getOAuthStateCookie,
   getSessionAccount,
+  loginWithPassword,
   readOAuthStateCookie,
   readSessionCookie,
+  registerWithPassword,
   setSessionCookie,
   signInWithGoogle,
+  toPublicAuthAccount,
   type OAuthMode,
   type PublicAuthAccount,
 } from "./auth.service.ts";
@@ -40,18 +45,24 @@ function readQueryString(value: unknown): string | undefined {
 }
 
 export function startGoogleAuth(req: Request, res: Response) {
-  const mode = req.query.mode === "register" ? "register" : "login";
+  const mode: OAuthMode = req.body?.mode === "register" ? "register" : "login";
   const role: AccountRole =
-    mode === "register" && req.query.role === "operator" ? "operator" : "patient";
+    mode === "register" && req.body?.role === "operator" ? "operator" : "patient";
   const state = randomBytes(32).toString("base64url");
 
   try {
+    assertSessionConfiguration();
     const authorizationUrl = createGoogleAuthorizationUrl(state);
     res.setHeader("Set-Cookie", getOAuthStateCookie(state, mode, role));
-    res.redirect(authorizationUrl);
+    res.status(200).json({ success: true, authorizationUrl });
   } catch (error) {
     if (error instanceof AuthConfigurationError) {
-      redirectToAuthError(res, mode, "google_not_configured");
+      res.status(503).json({
+        success: false,
+        message: error.message.startsWith("Google OAuth")
+          ? "Google OAuth credentials are not configured on the server."
+          : error.message,
+      });
       return;
     }
     throw error;
@@ -96,9 +107,52 @@ export async function handleGoogleCallback(req: Request, res: Response) {
       redirectToAuthError(res, mode, "auth_not_configured");
       return;
     }
-    console.error("Google OAuth callback failed:", error);
+    console.error(
+      "Google OAuth callback failed:",
+      error instanceof Error ? error.name : "Unknown error.",
+    );
     res.setHeader("Set-Cookie", cookies);
     redirectToAuthError(res, mode, "google_sign_in_failed");
+  }
+}
+
+function handleCredentialError(res: Response, error: unknown) {
+  if (error instanceof AuthRequestError) {
+    res.status(error.statusCode).json({ success: false, message: error.message });
+    return;
+  }
+  if (error instanceof AuthConfigurationError) {
+    res.status(503).json({ success: false, message: error.message });
+    return;
+  }
+  console.error(
+    "Authentication request failed:",
+    error instanceof Error ? error.name : "Unknown error.",
+  );
+  res.status(500).json({ success: false, message: "Authentication could not be completed." });
+}
+
+export async function register(req: Request, res: Response) {
+  try {
+    assertSessionConfiguration();
+    const account = await registerWithPassword(req.body);
+    const token = await createSessionToken(account._id.toHexString(), account.role);
+    res.setHeader("Set-Cookie", setSessionCookie(token));
+    res.status(201).json({ success: true, user: toPublicAuthAccount(account) });
+  } catch (error) {
+    handleCredentialError(res, error);
+  }
+}
+
+export async function login(req: Request, res: Response) {
+  try {
+    assertSessionConfiguration();
+    const account = await loginWithPassword(req.body);
+    const token = await createSessionToken(account._id.toHexString(), account.role);
+    res.setHeader("Set-Cookie", setSessionCookie(token));
+    res.status(200).json({ success: true, user: toPublicAuthAccount(account) });
+  } catch (error) {
+    handleCredentialError(res, error);
   }
 }
 

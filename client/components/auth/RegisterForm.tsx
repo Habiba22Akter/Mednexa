@@ -1,15 +1,41 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { apiRequest } from "@/lib/api";
 import GoogleAuthButton from "./GoogleAuthButton";
 
 export default function RegisterForm() {
+  const router = useRouter();
   const [role, setRole] = useState<"patient" | "operator">("patient");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    toast.info("Email and password registration is not connected yet. Continue with Google instead.");
+    const formData = new FormData(event.currentTarget);
+    setSubmitting(true);
+
+    try {
+      await apiRequest<{ success: boolean }>("/v1/auth/register", {
+        method: "POST",
+        credentials: "include",
+        body: JSON.stringify({
+          name: formData.get("name"),
+          email: formData.get("email"),
+          password: formData.get("password"),
+          role,
+          profileImageUrl: formData.get("profileImageUrl") || undefined,
+        }),
+      });
+      toast.success("Your account has been created.");
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create your account.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -60,6 +86,11 @@ export default function RegisterForm() {
             <option value="patient">Patient</option>
             <option value="operator">Doctor / Operator</option>
           </select>
+          {role === "operator" && (
+            <p className="mt-2 text-xs leading-5 text-slate-500">
+              Doctor / Operator accounts remain pending until verified by an administrator.
+            </p>
+          )}
         </div>
         <div>
           <label htmlFor="register-image" className="mb-2 block text-sm font-semibold text-slate-800">
@@ -96,9 +127,10 @@ export default function RegisterForm() {
         </div>
         <button
           type="submit"
-          className="w-full rounded-xl bg-teal-700 px-5 py-3.5 font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          disabled={submitting}
+          className="w-full rounded-xl bg-teal-700 px-5 py-3.5 font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70"
         >
-          Create account
+          {submitting ? "Creating account…" : "Create account"}
         </button>
       </form>
       <div className="my-6 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-400">

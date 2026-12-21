@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { API_URL } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { apiRequest } from "@/lib/api";
 import { toast } from "sonner";
 
 type GoogleAuthButtonProps = {
@@ -18,6 +18,8 @@ const authErrorMessages: Record<string, string> = {
 };
 
 export default function GoogleAuthButton({ mode, role = "patient" }: GoogleAuthButtonProps) {
+  const [starting, setStarting] = useState(false);
+
   useEffect(() => {
     const url = new URL(window.location.href);
     const error = url.searchParams.get("authError");
@@ -28,18 +30,27 @@ export default function GoogleAuthButton({ mode, role = "patient" }: GoogleAuthB
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }, []);
 
-  function startGoogleSignIn() {
-    const authorizationUrl = new URL("v1/auth/google", `${API_URL.replace(/\/$/, "")}/`);
-    authorizationUrl.searchParams.set("mode", mode);
-    authorizationUrl.searchParams.set("role", role);
-    window.location.assign(authorizationUrl.toString());
+  async function startGoogleSignIn() {
+    setStarting(true);
+    try {
+      const response = await apiRequest<{ authorizationUrl: string }>("/v1/auth/google", {
+        method: "POST",
+        credentials: "include",
+        body: JSON.stringify({ mode, role }),
+      });
+      window.location.assign(response.authorizationUrl);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not start Google sign-in.");
+      setStarting(false);
+    }
   }
 
   return (
     <button
       type="button"
       onClick={startGoogleSignIn}
-      className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3.5 font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+      disabled={starting}
+      className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3.5 font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70"
     >
       <span
         aria-hidden="true"
@@ -47,7 +58,7 @@ export default function GoogleAuthButton({ mode, role = "patient" }: GoogleAuthB
       >
         G
       </span>
-      Continue with Google
+      {starting ? "Connecting to Google…" : "Continue with Google"}
     </button>
   );
 }

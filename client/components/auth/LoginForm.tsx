@@ -1,13 +1,37 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { apiRequest } from "@/lib/api";
 import GoogleAuthButton from "./GoogleAuthButton";
 
 export default function LoginForm() {
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    toast.info("Email and password login is not connected yet. Continue with Google instead.");
+    const formData = new FormData(event.currentTarget);
+    setSubmitting(true);
+
+    try {
+      await apiRequest<{ success: boolean }>("/v1/auth/login", {
+        method: "POST",
+        credentials: "include",
+        body: JSON.stringify({
+          email: formData.get("email"),
+          password: formData.get("password"),
+        }),
+      });
+      toast.success("You are signed in.");
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not sign in.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -44,9 +68,10 @@ export default function LoginForm() {
         </div>
         <button
           type="submit"
-          className="w-full rounded-xl bg-teal-700 px-5 py-3.5 font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          disabled={submitting}
+          className="w-full rounded-xl bg-teal-700 px-5 py-3.5 font-semibold text-white transition hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-70"
         >
-          Sign in
+          {submitting ? "Signing in…" : "Sign in"}
         </button>
       </form>
       <div className="my-6 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-slate-400">
