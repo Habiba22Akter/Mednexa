@@ -22,7 +22,7 @@ export default function BackendStatus() {
 
     async function checkBackend() {
       try {
-        const response = await apiRequest<HealthResponse>("/health");
+        const response = await apiRequest<HealthResponse>("/v1/health");
 
         if (!isMounted) return;
 

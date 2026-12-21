@@ -15,15 +15,28 @@ Open [http://localhost:3000](http://localhost:3000). Set `NEXT_PUBLIC_API_URL` i
 
 ## Backend API currently available
 
-The backend uses the official MongoDB Node.js driver. `GET /doctors` supports department, location, consultation-fee range, sorting, and pagination. The client API base URL already targets the backend; doctor search UI is not implemented yet.
+The backend uses the official MongoDB Node.js driver and follows a model, service, controller, and route structure for the doctors search API. The client API base URL is `http://localhost:5001/api`; the health check is `GET /v1/health`, and doctor search is `GET /v1/doctors`.
 
 Example request:
 
 ```text
-http://localhost:5001/api/doctors?department=Cardiology&location=Dhaka&minFee=500&maxFee=1500&page=1&limit=10&sortBy=rating&sortOrder=desc
+http://localhost:5001/api/v1/doctors?department=Cardiology&location=Dhaka&minFee=500&maxFee=1500&page=1&limit=10&sortBy=rating&sortOrder=desc
 ```
 
+Supported search fields are `department`, `location`, `minFee`, `maxFee`, `page`, `limit` (1-100), `sortBy` (`name`, `consultationFee`, or `rating`), and `sortOrder` (`asc` or `desc`). The response includes matching doctors and pagination metadata. Doctor records must be present in the MongoDB `doctors` collection.
+
 Read [the server README](../server/README.md) for backend setup, MongoDB configuration, and the complete query contract.
+
+## Next phases
+
+1. Connect the specialist listing page to the doctors API and add search/filter UI.
+2. Add doctor profiles, operator onboarding, and admin verification.
+3. Implement authentication, JWT validation, and patient/operator/admin authorization.
+4. Build availability slots and appointment booking with collision prevention.
+5. Add payment processing and patient transaction history.
+6. Complete patient, operator, and admin dashboards, including prescriptions and analytics.
+7. Add the AI health assistant, profile management, and remaining informational pages.
+8. Add focused API/client tests, then deploy and verify route reloads, CORS, and environment configuration.
 
 ## Validation
 

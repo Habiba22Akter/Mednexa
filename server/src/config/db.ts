@@ -6,13 +6,13 @@ const client = new MongoClient(`mongodb://${process.env.DB_USERNAME}:${process.e
 
 
 export async function connectToMongoDB() {
-    try {
-        await client.connect();
-        console.log("You successfully connected to MongoDB!");
-        return client;
-    } catch (err) {
-        console.dir(err);
-    }
+    await client.connect();
+    console.log("You successfully connected to MongoDB!");
+    return client;
+}
+
+export function getDatabase() {
+    return client.db();
 }
 
 // Call this only when your application terminates

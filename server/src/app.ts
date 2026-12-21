@@ -1,15 +1,28 @@
 import express, { type Express, type Request, type Response } from 'express';
+import cors from 'cors';
 import router from './routes/index.ts';
+import { DoctorSearchValidationError } from './modules/doctors/doctors.service.ts';
 
 
 const app: Express = express();
 
-app.use('/api/v1',router)
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:3000' }));
+app.use(express.json());
+app.use('/api/v1', router);
 
 
 app.get('/', (req: Request, res: Response) => {
   res.send('Hello World!');
 });
 
+app.use((error: unknown, _req: Request, res: Response, _next: (error?: unknown) => void) => {
+  if (error instanceof DoctorSearchValidationError) {
+    res.status(400).json({ success: false, message: error.message });
+    return;
+  }
+
+  console.error('API request failed:', error);
+  res.status(500).json({ success: false, message: 'Internal server error.' });
+});
 
 export default app;
