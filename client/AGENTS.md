@@ -15,3 +15,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Mednexa client guidance
+
+- Keep frontend API calls in `lib/api.ts` and use `NEXT_PUBLIC_API_URL`; never expose private API keys through `NEXT_PUBLIC_*`.
+- Treat doctor search as a server-backed API integration; do not connect to MongoDB directly from browser code.
+- Keep this README accurate when frontend setup or API integration changes, and preserve its existing commented Git instructions.
+- With `cacheComponents` enabled, do not read `new Date()`, `Date.now()`, or random values directly during prerendering. Cache stable values or isolate request-time reads using the installed Next.js guidance.
+- Follow the installed Next.js documentation in `node_modules/next/dist/docs/` for framework-specific changes.

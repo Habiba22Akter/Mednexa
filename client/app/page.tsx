@@ -1,7 +1,16 @@
 import Link from "next/link";
+import { cacheLife } from "next/cache";
 import BackendStatus from "@/components/common/BackendStatus";
 
-export default function HomePage() {
+async function getCopyrightYear() {
+  "use cache";
+  cacheLife("max");
+  return new Date().getFullYear();
+}
+
+export default async function HomePage() {
+  const copyrightYear = await getCopyrightYear();
+
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
       <nav className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-5 md:px-12">
@@ -73,7 +82,7 @@ export default function HomePage() {
       </section>
 
       <footer className="border-t border-slate-200 bg-white px-6 py-6 text-center text-sm text-slate-500">
-        © {new Date().getFullYear()} Mednexa. All rights reserved.
+        © {copyrightYear} Mednexa. All rights reserved.
       </footer>
     </main>
   );

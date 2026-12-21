@@ -1,3 +1,42 @@
+# Mednexa Client
+
+The client is a Next.js App Router application for the Mednexa specialist-care platform. The current landing page includes a backend health indicator; doctor listing and booking pages are planned features.
+
+## Local setup
+
+```powershell
+cd client
+npm install
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Set `NEXT_PUBLIC_API_URL` in `.env.local` to the server API base URL, normally `http://localhost:5001/api`.
+
+## Backend API currently available
+
+The backend uses the official MongoDB Node.js driver. `GET /doctors` supports department, location, consultation-fee range, sorting, and pagination. The client API base URL already targets the backend; doctor search UI is not implemented yet.
+
+Example request:
+
+```text
+http://localhost:5001/api/doctors?department=Cardiology&location=Dhaka&minFee=500&maxFee=1500&page=1&limit=10&sortBy=rating&sortOrder=desc
+```
+
+Read [the server README](../server/README.md) for backend setup, MongoDB configuration, and the complete query contract.
+
+## Validation
+
+```powershell
+npm run lint
+```
+
+## Rendering
+
+Cache Components are enabled. The homepage caches its copyright year so prerendering does not depend on the current time.
+
+## Next.js scaffold reference
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
