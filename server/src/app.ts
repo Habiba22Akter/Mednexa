@@ -2,6 +2,7 @@ import express, { type Express, type Request, type Response } from 'express';
 import cors from 'cors';
 import router from './routes/index.ts';
 import { DoctorSearchValidationError } from './modules/doctors/doctors.service.ts';
+import { getAllowedClientOrigins } from './config/client-origins.ts';
 
 
 const app: Express = express();
@@ -10,7 +11,13 @@ if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  origin: (origin, callback) => {
+    if (!origin || getAllowedClientOrigins().has(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(null, false);
+  },
   credentials: true,
 }));
 app.use(express.json({ limit: "10kb" }));

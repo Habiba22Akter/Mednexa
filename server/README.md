@@ -20,6 +20,7 @@ Set your Atlas and Google OAuth values in `server/.env`:
 ```text
 DB_USERNAME=your-atlas-username
 DB_PASSWORD=your-atlas-password
+MONGODB_URI=mongodb+srv://...
 PORT=5001
 CLIENT_URL=http://localhost:3000
 GOOGLE_CLIENT_ID=your-google-oauth-client-id
@@ -38,13 +39,24 @@ Manual Google setup:
 
 1. In Google Cloud Console, configure the OAuth consent screen and add your account as a test user if the app remains in Testing.
 2. Create an OAuth 2.0 client with application type **Web application**.
-3. Add `http://localhost:5001/api/v1/auth/google/callback` as an authorized redirect URI. For deployment, add the deployed callback URL as well and update `GOOGLE_CALLBACK_URL`.
+3. Add both `http://localhost:5001/api/v1/auth/google/callback` and (for deployment) `https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback` as authorized redirect URIs. Keep the local `.env` callback set to localhost and the server Vercel `GOOGLE_CALLBACK_URL` set to the deployed URL.
 4. Copy the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`.
 5. Generate `JWT_SECRET` using the command above, then restart the API.
 
 Keep the client secret and JWT secret only in `server/.env`; never commit them or expose the Google client secret through `NEXT_PUBLIC_*`.
 
-In MongoDB Atlas, create a database user and allow the development machine in Network Access. Ensure the client `.env.local` has `NEXT_PUBLIC_API_URL=http://localhost:5001/api`. Start the API with `npm run dev` from `server`, then start the client with `npm run dev` from `client`. The first successful account operation creates the `users` collection and its unique email/Google ID indexes.
+In MongoDB Atlas, create a database user and allow the development machine in Network Access. Set `MONGODB_URI` to a valid complete Atlas connection string, or leave it empty to use the existing Atlas host with `DB_USERNAME` and `DB_PASSWORD` (do not enter a partial/placeholder URI). Ensure the client `.env.local` has `NEXT_PUBLIC_API_URL=http://localhost:5001/api`. Start the API with `npm run dev` from `server`, then start the client with `npm run dev` from `client`. The first successful account operation creates the `users` collection and its unique email/Google ID indexes.
+
+## Vercel environment setup
+
+Set these variables in the **server Vercel project** for Production (and Preview if used), then redeploy the server:
+
+- `CLIENT_URL=https://client-five-black-11.vercel.app` (add additional trusted origins as a comma-separated list).
+- `MONGODB_URI` to the complete Atlas connection string, or use `DB_USERNAME` and `DB_PASSWORD`.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SECRET`.
+- `GOOGLE_CALLBACK_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback`.
+
+In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api` for Production and redeploy the client. The `/api` suffix is required because the Express app mounts its routes under `/api/v1`.
 
 ## Available endpoints
 

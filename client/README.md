@@ -11,7 +11,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Set `NEXT_PUBLIC_API_URL` in `.env.local` to the server API base URL, normally `http://localhost:5001/api`.
+Open [http://localhost:3000](http://localhost:3000). Set `NEXT_PUBLIC_API_URL` in `.env.local` to the server API base URL, normally `http://localhost:5001/api`; keep the `/api` suffix.
 For JWT/email authentication and Google OAuth setup, follow the manual steps in [the server README](../server/README.md).
 
 ## Backend API currently available

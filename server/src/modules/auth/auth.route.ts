@@ -1,5 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import { rateLimit } from "express-rate-limit";
+import { isAllowedClientOrigin } from "../../config/client-origins.ts";
 import {
   getCurrentSession,
   handleGoogleCallback,
@@ -27,8 +28,8 @@ const googleStartRateLimit = rateLimit({
 });
 
 const requireClientOrigin: RequestHandler = (req, res, next) => {
-  const allowedOrigin = new URL(process.env.CLIENT_URL || "http://localhost:3000").origin;
-  if (req.get("origin") !== allowedOrigin) {
+  const origin = req.get("origin");
+  if (!origin || !isAllowedClientOrigin(origin)) {
     res.status(403).json({ success: false, message: "Request origin is not allowed." });
     return;
   }
