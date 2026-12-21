@@ -1,6 +1,6 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa specialist-care platform. The current landing page includes a backend health indicator; doctor listing and booking pages are planned features.
+The client is a Next.js App Router application for the Mednexa specialist-care platform. Its navbar brand pairs the Mednexa name with a teal HeartPulse healthcare icon. The current landing page includes a backend health indicator; doctor listing and booking pages are planned features.
 
 ## Local setup
 

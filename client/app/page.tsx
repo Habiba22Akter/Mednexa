@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cacheLife } from "next/cache";
+import { HeartPulse } from "lucide-react";
 import BackendStatus from "@/components/common/BackendStatus";
 
 async function getCopyrightYear() {
@@ -14,7 +15,13 @@ export default async function HomePage() {
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
       <nav className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-5 md:px-12">
-        <Link href="/" className="text-2xl font-bold text-teal-700">
+        <Link
+          href="/"
+          className="flex items-center gap-3 text-2xl font-bold text-teal-700"
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white">
+            <HeartPulse aria-hidden="true" size={22} strokeWidth={2.25} />
+          </span>
           Mednexa
         </Link>
 
