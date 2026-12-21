@@ -1,12 +1,15 @@
 import express, { type Express, type Request, type Response } from 'express';
+import router from './routes/index.ts';
+
 
 const app: Express = express();
-const PORT = process.env.PORT || 5001;
+
+app.use('/api/v1',router)
+
 
 app.get('/', (req: Request, res: Response) => {
   res.send('Hello World!');
 });
 
-app.listen(PORT, () => {
-  console.log(`Server is running on http://localhost:${PORT}`);
-});
+
+export default app;
