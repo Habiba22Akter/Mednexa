@@ -1,6 +1,6 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa specialist-care platform. Its navbar brand pairs the Mednexa name with a teal HeartPulse healthcare icon. The current landing page includes a backend health indicator; doctor listing and booking pages are planned features.
+The client is a Next.js App Router application for the Mednexa specialist-care platform. Its responsive shared navbar pairs the Mednexa name with a teal HeartPulse healthcare icon and links to Home, Find Specialists, Clinics & Departments, How It Works, and AI Health Assistant. The homepage, specialist directory, department guide, care journey page, and AI assistant information page are available.
 
 ## Local setup
 
@@ -27,16 +27,15 @@ Supported search fields are `department`, `location`, `minFee`, `maxFee`, `page`
 
 Read [the server README](../server/README.md) for backend setup, MongoDB configuration, and the complete query contract.
 
-## Next phases
+## Pages and next phases
 
-1. Connect the specialist listing page to the doctors API and add search/filter UI.
-2. Add doctor profiles, operator onboarding, and admin verification.
-3. Implement authentication, JWT validation, and patient/operator/admin authorization.
-4. Build availability slots and appointment booking with collision prevention.
-5. Add payment processing and patient transaction history.
-6. Complete patient, operator, and admin dashboards, including prescriptions and analytics.
-7. Add the AI health assistant, profile management, and remaining informational pages.
-8. Add focused API/client tests, then deploy and verify route reloads, CORS, and environment configuration.
+- `/` — Home and platform overview.
+- `/doctors` — Search the doctors API by department, location, and fee range.
+- `/clinics-departments` — Browse supported department categories; clinic listings await provider data.
+- `/how-it-works` — Overview of the planned discovery and appointment journey.
+- `/ai-health-assistant` — Assistant information and safety notice; AI responses are not implemented yet.
+
+Next phases: doctor profiles and operator onboarding; authentication and role-based access; availability slots and collision-safe bookings; payments; patient/operator/admin dashboards, prescriptions, and analytics; clinic listings; AI integration; tests and deployment verification.
 
 ## Validation
 
