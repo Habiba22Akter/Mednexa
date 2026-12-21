@@ -1,6 +1,6 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa specialist-care platform. Its responsive shared navbar pairs the Mednexa name with a teal HeartPulse healthcare icon and links to Home, Find Specialists, Clinics & Departments, How It Works, and AI Health Assistant. The homepage, specialist directory, department guide, care journey page, and AI assistant information page are available.
+The client is a Next.js App Router application for the Mednexa specialist-care platform. Its responsive shared navbar pairs the Mednexa name with a teal HeartPulse healthcare icon, links to Home, Find Specialists, Clinics & Departments, How It Works, and AI Health Assistant, and shows prominent Login and Register buttons when signed out. Login and registration support Google OAuth when server credentials are configured; email/password submission remains UI-only and form values are not sent or stored.
 
 ## Local setup
 
@@ -34,8 +34,9 @@ Read [the server README](../server/README.md) for backend setup, MongoDB configu
 - `/clinics-departments` — Browse supported department categories; clinic listings await provider data.
 - `/how-it-works` — Overview of the planned discovery and appointment journey.
 - `/ai-health-assistant` — Assistant information and safety notice; AI responses are not implemented yet.
+- `/login` and `/register` — Google sign-in/account creation plus UI-only email/password forms.
 
-Next phases: doctor profiles and operator onboarding; authentication and role-based access; availability slots and collision-safe bookings; payments; patient/operator/admin dashboards, prescriptions, and analytics; clinic listings; AI integration; tests and deployment verification.
+Next phases: doctor profiles and operator onboarding; email/password authentication and role-based route protection; availability slots and collision-safe bookings; payments; patient/operator/admin dashboards, prescriptions, and analytics; clinic listings; AI integration; tests and deployment verification.
 
 ## Validation
 

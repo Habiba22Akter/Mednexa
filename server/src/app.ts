@@ -6,7 +6,10 @@ import { DoctorSearchValidationError } from './modules/doctors/doctors.service.t
 
 const app: Express = express();
 
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:3000' }));
+app.use(cors({
+  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  credentials: true,
+}));
 app.use(express.json());
 app.use('/api/v1', router);
 

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { authRouter } from "../modules/auth/auth.route.ts";
 import { availabilityRouter } from "../modules/availability/availability.route.ts";
 import { doctorsRouter } from "../modules/doctors/doctors.route.ts";
 import { trainRouter } from "../modules/train/train.route.ts";
@@ -13,6 +14,8 @@ router.get("/health", (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+router.use("/auth", authRouter);
 
 router.use('/trains', trainRouter);
 

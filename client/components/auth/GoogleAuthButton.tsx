@@ -1,0 +1,53 @@
+"use client";
+
+import { useEffect } from "react";
+import { API_URL } from "@/lib/api";
+import { toast } from "sonner";
+
+type GoogleAuthButtonProps = {
+  mode: "login" | "register";
+  role?: "patient" | "operator";
+};
+
+const authErrorMessages: Record<string, string> = {
+  google_not_configured: "Google sign-in is not configured on this server yet.",
+  auth_not_configured: "Google sign-in or the session secret is not configured correctly.",
+  google_sign_in_cancelled: "Google sign-in was cancelled.",
+  invalid_oauth_state: "The sign-in session expired. Please try again.",
+  google_sign_in_failed: "Google sign-in could not be completed. Please try again.",
+};
+
+export default function GoogleAuthButton({ mode, role = "patient" }: GoogleAuthButtonProps) {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const error = url.searchParams.get("authError");
+    if (!error) return;
+
+    toast.error(authErrorMessages[error] ?? "Sign-in could not be completed.");
+    url.searchParams.delete("authError");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+
+  function startGoogleSignIn() {
+    const authorizationUrl = new URL("v1/auth/google", `${API_URL.replace(/\/$/, "")}/`);
+    authorizationUrl.searchParams.set("mode", mode);
+    authorizationUrl.searchParams.set("role", role);
+    window.location.assign(authorizationUrl.toString());
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={startGoogleSignIn}
+      className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3.5 font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+    >
+      <span
+        aria-hidden="true"
+        className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 font-bold text-blue-600"
+      >
+        G
+      </span>
+      Continue with Google
+    </button>
+  );
+}
