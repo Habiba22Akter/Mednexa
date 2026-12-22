@@ -200,9 +200,15 @@ export default function AuthActions() {
                 )}
               </div>
             </div>
-            {user.role === "patient" || user.role === "operator" ? (
+            {user.role === "patient" || user.role === "operator" || user.role === "admin" ? (
               <Link
-                href={user.role === "operator" ? "/dashboard/operator" : "/dashboard/patient"}
+                href={
+                  user.role === "admin"
+                    ? "/dashboard/admin"
+                    : user.role === "operator"
+                      ? "/dashboard/operator"
+                      : "/dashboard/patient"
+                }
                 role="menuitem"
                 onClick={() => setMenuOpen(false)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"

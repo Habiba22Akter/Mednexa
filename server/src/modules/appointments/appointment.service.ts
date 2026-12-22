@@ -144,7 +144,7 @@ export async function createAppointmentCheckout(
     throw new AuthRequestError("This time slot is no longer available.", 409);
   }
   const doctor = await findDoctorById(slot.doctorId.toHexString());
-  if (!doctor || doctor.isVerified !== true) {
+  if (!doctor || doctor.isVerified !== true || doctor.isSuspended === true) {
     throw new AuthRequestError("This specialist is not available for booking.", 404);
   }
   const mode = slot.mode ?? "online";

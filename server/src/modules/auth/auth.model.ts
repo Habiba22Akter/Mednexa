@@ -125,6 +125,81 @@ export async function findAuthAccountById(id: string): Promise<WithId<AuthAccoun
   return getAccountsCollection().findOne({ _id: new ObjectId(id) });
 }
 
+export async function listAdminAccounts(
+  page: number,
+  limit: number,
+  filter: { role?: AccountRole; operatorStatus?: OperatorStatus } = {},
+) {
+  await ensureIndexes();
+  const query = {
+    ...(filter.role ? { role: filter.role } : {}),
+    ...(filter.operatorStatus ? { operatorStatus: filter.operatorStatus } : {}),
+  };
+  const accounts = getAccountsCollection();
+  const [data, total] = await Promise.all([
+    accounts
+      .find(query, {
+        projection: {
+          passwordHash: 0,
+          googleId: 0,
+        },
+      })
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray(),
+    accounts.countDocuments(query),
+  ]);
+  return { data, total };
+}
+
+export async function countAuthAccountsByRole() {
+  await ensureIndexes();
+  const groups = await getAccountsCollection()
+    .aggregate<{ _id: AccountRole; count: number }>([
+      { $group: { _id: "$role", count: { $sum: 1 } } },
+    ])
+    .toArray();
+  return Object.fromEntries(groups.map(({ _id, count }) => [_id, count])) as Record<AccountRole, number>;
+}
+
+export async function updateAdminManagedAccountRole(
+  id: ObjectId,
+  role: Extract<AccountRole, "patient" | "operator">,
+) {
+  await ensureIndexes();
+  return getAccountsCollection().findOneAndUpdate(
+    { _id: id, role: { $ne: "admin" } },
+    {
+      $set: {
+        role,
+        updatedAt: new Date(),
+        ...(role === "operator" ? { operatorStatus: "pending" as const } : {}),
+      },
+      ...(role === "patient" ? { $unset: { operatorStatus: "" } } : {}),
+    },
+    {
+      returnDocument: "after",
+      projection: { passwordHash: 0, googleId: 0 },
+    },
+  );
+}
+
+export async function updateAdminOperatorStatus(
+  id: ObjectId,
+  operatorStatus: OperatorStatus,
+) {
+  await ensureIndexes();
+  return getAccountsCollection().findOneAndUpdate(
+    { _id: id, role: "operator" },
+    { $set: { operatorStatus, updatedAt: new Date() } },
+    {
+      returnDocument: "after",
+      projection: { passwordHash: 0, googleId: 0 },
+    },
+  );
+}
+
 export async function updateAuthAccountProfile(
   id: string,
   updates: Pick<AuthAccount, "name" | "bio" | "phoneNumber">,

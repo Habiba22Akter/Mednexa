@@ -11,6 +11,7 @@ export interface Doctor {
   consultationFee: number;
   rating?: number;
   isVerified?: boolean;
+  isSuspended?: boolean;
   isDemo?: boolean;
   profileImageUrl?: string;
   currency?: string;
@@ -41,7 +42,7 @@ export async function findDoctors(
 ): Promise<WithId<Doctor>[]> {
   return getDatabase()
     .collection<Doctor>("doctors")
-    .find(filters)
+    .find({ ...filters, isSuspended: { $ne: true } })
     .sort(sort)
     .skip(skip)
     .limit(limit)
@@ -49,13 +50,84 @@ export async function findDoctors(
 }
 
 export async function countDoctors(filters: Filter<Doctor>): Promise<number> {
-  return getDatabase().collection<Doctor>("doctors").countDocuments(filters);
+  return getDatabase().collection<Doctor>("doctors").countDocuments({
+    ...filters,
+    isSuspended: { $ne: true },
+  });
+}
+
+export async function listAdminDoctors(page: number, limit: number, verified?: boolean) {
+  const filters: Filter<Doctor> = {
+    ...(verified === undefined
+      ? {}
+      : verified
+        ? { isVerified: true }
+        : { isVerified: { $ne: true } }),
+  };
+  const collection = getDatabase().collection<Doctor>("doctors");
+  const [data, total] = await Promise.all([
+    collection
+      .find(filters)
+      .sort({ isVerified: 1, name: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .toArray(),
+    collection.countDocuments(filters),
+  ]);
+  return { data, total };
+}
+
+export async function countDoctorsByDepartment() {
+  return getDatabase()
+    .collection<Doctor>("doctors")
+    .aggregate<{ _id: string; count: number }>([
+      { $match: { isVerified: true, isSuspended: { $ne: true } } },
+      { $group: { _id: "$department", count: { $sum: 1 } } },
+      { $sort: { count: -1, _id: 1 } },
+      { $limit: 8 },
+    ])
+    .toArray();
+}
+
+export async function countAdminDoctorListings(filter: Filter<Doctor> = {}) {
+  return getDatabase().collection<Doctor>("doctors").countDocuments(filter);
+}
+
+export async function updateAdminDoctor(
+  id: ObjectId,
+  updates: Pick<Doctor, "isVerified" | "isSuspended">,
+) {
+  return getDatabase().collection<Doctor>("doctors").findOneAndUpdate(
+    { _id: id },
+    { $set: { ...updates, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+}
+
+export async function setDoctorOperatorLink(
+  doctorId: ObjectId,
+  operatorId: ObjectId | null,
+) {
+  await ensureOperatorLinkIndex();
+  const collection = getDatabase().collection<Doctor>("doctors");
+  if (operatorId) {
+    return collection.findOneAndUpdate(
+      { _id: doctorId },
+      { $set: { operatorId, updatedAt: new Date() } },
+      { returnDocument: "after" },
+    );
+  }
+  return collection.findOneAndUpdate(
+    { _id: doctorId },
+    { $unset: { operatorId: "" }, $set: { updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
 }
 
 export async function findFeaturedDoctors(limit: number): Promise<WithId<Doctor>[]> {
   return getDatabase()
     .collection<Doctor>("doctors")
-    .find({ isVerified: true, rating: { $gte: 0, $lte: 5 } })
+    .find({ isVerified: true, isSuspended: { $ne: true }, rating: { $gte: 0, $lte: 5 } })
     .sort({ rating: -1, name: 1 })
     .limit(limit)
     .toArray();

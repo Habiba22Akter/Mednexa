@@ -40,7 +40,7 @@ export async function getFeaturedDoctors(req: Request, res: Response): Promise<v
 export async function getDoctor(req: Request, res: Response): Promise<void> {
   const id = req.params.id;
   const doctor = typeof id === "string" ? await findDoctorById(id) : null;
-  if (!doctor) {
+  if (!doctor || doctor.isSuspended === true) {
     res.status(404).json({ success: false, message: "Specialist not found." });
     return;
   }

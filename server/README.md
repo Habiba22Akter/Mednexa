@@ -98,10 +98,18 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `PATCH /api/v1/operators/me/appointments/:appointmentId/progress` advances a consultation from pending to in-progress to completed.
 - `PATCH /api/v1/operators/me/appointments/:appointmentId/payment` records an in-person payment received at the clinic.
 - `GET /api/v1/operators/me/analytics` returns appointment, paid revenue by currency, and submitted patient-rating aggregates.
+- `GET /api/v1/admin/overview` returns global account/doctor/appointment counts, paid revenue by currency, and top specialties.
+- `GET /api/v1/admin/doctors?status=pending|approved|all` lists doctor directory records for review.
+- `PATCH /api/v1/admin/doctors/:doctorId` approves/unverifies a listing or suspends/reactivates its public listing.
+- `GET /api/v1/admin/operators?status=pending|verified|rejected` lists operator applications.
+- `PATCH /api/v1/admin/operators/:operatorId` verifies/rejects an operator and may link an approved doctor profile.
+- `GET /api/v1/admin/users?role=patient|operator|admin|all` lists accounts without credential secrets.
+- `PATCH /api/v1/admin/users/:userId/role` changes a non-admin account between patient and operator.
+- `GET /api/v1/admin/transactions?page=1&limit=20` pages persisted appointment payment records (Stripe sessions and clinic-recorded payments).
 
 Registration requires a name, valid email, password with at least 6 characters including uppercase and lowercase letters, and optional patient/operator role and profile image URL. The public role choices are User (stored as `patient`) and Doctor / Operator; Admin is never selectable during public registration. Passwords are validated and hashed with bcrypt before storage. Newly registered operator accounts have `operatorStatus: "pending"` until verified. Authentication uses a 7-day JWT in an HttpOnly, SameSite cookie. Credential endpoints require the configured frontend Origin and are rate-limited. OAuth start requires the configured frontend Origin and uses a short-lived HttpOnly state cookie to validate the callback; Google accounts must have a verified email. A verified Google email can link to an existing account; repeated Google sign-ins keep the account's existing role.
 
-The reusable `requireAuth` and `requireRoles(...)` middleware verifies the session against the current account and supports `admin`, `operator`, and `patient` roles. Apply both guards to private API routes (`requireAuth` before `requireRoles`). Operator dashboard access additionally requires `operatorStatus: "verified"`, a verified doctor profile, and a trusted `doctors.operatorId` link to that user's ObjectId. To link an existing verified operator to a doctor profile in Atlas, use the actual IDs after independently verifying both records:
+The reusable `requireAuth` and `requireRoles(...)` middleware verifies the session against the current account and supports `admin`, `operator`, and `patient` roles. Apply both guards to private API routes (`requireAuth` before `requireRoles`). The admin API requires the `admin` role; the dashboard cannot create or change admin roles. Operator dashboard access additionally requires `operatorStatus: "verified"`, a verified and active doctor profile, and a trusted `doctors.operatorId` link to that user's ObjectId. To link an existing verified operator to a doctor profile in Atlas, use the actual IDs after independently verifying both records:
 
 ```js
 db.doctors.updateOne(
@@ -122,7 +130,7 @@ Example:
 http://localhost:5001/api/v1/doctors?department=Cardiology&location=Dhaka&minFee=500&maxFee=1500&page=1&limit=10&sortBy=rating&sortOrder=desc
 ```
 
-The doctor, appointment, support-ticket, authentication, and operator data layers are organized as model → service → controller → route. Availability is stored in `availability_slots`; a conditional MongoDB update reserves a slot for a single patient while online payment is pending. New managed slots store fee and mode, reject overlapping times, and use unique minute-occupancy keys to protect against concurrent overlapping creation. Legacy slots without a mode continue to use online checkout and the doctor's listed fee. In-person bookings are marked unpaid until the linked operator records payment received at the clinic; there is no integrated in-person payment processor. Patient ratings are limited to one 1-5 score after a consultation is completed; free-text health history, symptom logs, prescriptions, and consultation-note attachments are not implemented. Stripe webhook events are signature-verified before appointment state changes. `CLIENT_URL` accepts a comma-separated allowlist of exact frontend origins; its first origin is where Google sign-in redirects after callback. Cross-origin API requests allow credentials only for configured origins.
+The doctor, appointment, support-ticket, authentication, operator, and admin data layers are organized as model → service → controller → route. Availability is stored in `availability_slots`; a conditional MongoDB update reserves a slot for a single patient while online payment is pending. New managed slots store fee and mode, reject overlapping times, and use unique minute-occupancy keys to protect against concurrent overlapping creation. Legacy slots without a mode continue to use online checkout and the doctor's listed fee. In-person bookings are marked unpaid until the linked operator records payment received at the clinic; there is no integrated in-person payment processor. Patient ratings are limited to one 1-5 score after a consultation is completed; free-text health history, symptom logs, prescriptions, and consultation-note attachments are not implemented. Doctor listing suspension blocks new public discovery, availability, and booking but does not disable that user's authentication account. Doctor/operator application records do not currently collect medical-license documents; the admin UI explicitly marks documents as unavailable and does not claim credential verification. Admin transaction audit reads persisted appointment records: Stripe Checkout statuses and manually recorded clinic payments. SSLCommerz is not integrated and no SSLCommerz transactions are included. Online Stripe checkout remains disabled until a legitimately eligible account, supported currency, keys, and webhook are configured. Stripe webhook events are signature-verified before appointment state changes. `CLIENT_URL` accepts a comma-separated allowlist of exact frontend origins; its first origin is where Google sign-in redirects after callback. Cross-origin API requests allow credentials only for configured origins.
 
 ## Commands
 
@@ -135,10 +143,10 @@ npm run build
 
 ## Next phases
 
-1. Add operator onboarding and trusted admin UI for verifying operators and linking doctor profiles.
+1. Configure private medical-document storage and add license upload/review workflows before claiming credential verification.
 2. Design a consent-based patient medical-history/symptom model, prescriptions, and consultation-note attachments before enabling clinical-record access.
 3. Configure an eligible Stripe account and webhook before enabling online paid checkout.
 4. Configure SMTP and ImgBB production credentials and verify email/image delivery.
-5. Build the admin dashboard and administrative verification workflows.
+5. Add the admin dashboard's existing Atlas-only admin provisioning workflow to a trusted operations runbook.
 6. Replace all fictional demo metrics, testimonials, providers, and availability with verified data.
 7. Add API tests and deploy the client/server with production environment settings.

@@ -30,6 +30,9 @@ export async function getAvailableSlots(query: Record<string, unknown>) {
 
   const slots = await listAvailabilitySlots(new ObjectId(doctorId), from, to);
   const doctor = await findDoctorById(doctorId);
+  if (!doctor || doctor.isVerified !== true || doctor.isSuspended === true) {
+    throw new AuthRequestError("This specialist is not available for booking.", 404);
+  }
   return slots.map((slot) => ({
     id: slot._id.toHexString(),
     doctorId: slot.doctorId.toHexString(),

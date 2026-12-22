@@ -42,6 +42,9 @@ async function getOperatorDoctor(operator: PublicAuthAccount) {
   if (doctor.isVerified !== true) {
     throw new AuthRequestError("The linked specialist profile must be verified before dashboard access.", 403);
   }
+  if (doctor.isSuspended === true) {
+    throw new AuthRequestError("The linked specialist profile is suspended.", 403);
+  }
   if (!/^[a-z]{3}$/i.test(doctor.currency ?? "bdt")) {
     throw new AuthRequestError("The linked specialist profile has an invalid currency configuration.", 409);
   }

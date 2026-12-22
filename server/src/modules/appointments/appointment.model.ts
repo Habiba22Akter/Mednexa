@@ -471,6 +471,103 @@ export async function getDoctorAppointmentAnalytics(doctorIds: ObjectId[]) {
   };
 }
 
+export async function getPlatformAppointmentAnalytics(now = new Date()) {
+  await ensureIndexes();
+  const [result] = await getDatabase()
+    .collection<Appointment>("appointments")
+    .aggregate<{
+      totals: Array<{ totalAppointments: number }>;
+      active: Array<{ activeAppointments: number }>;
+      revenue: Array<{ _id: string; amount: number; count: number }>;
+      specialties: Array<{ _id: string; count: number }>;
+    }>([
+      {
+        $facet: {
+          totals: [{ $count: "totalAppointments" }],
+          active: [
+            {
+              $match: {
+                status: {
+                  $in: ["pending_payment", "confirmed", "in_person_unpaid", "in_person_paid"],
+                },
+              },
+            },
+            {
+              $lookup: {
+                from: "availability_slots",
+                localField: "slotId",
+                foreignField: "_id",
+                as: "slot",
+              },
+            },
+            { $unwind: "$slot" },
+            { $match: { "slot.startsAt": { $gte: now } } },
+            { $count: "activeAppointments" },
+          ],
+          revenue: [
+            { $match: { status: { $in: ["confirmed", "in_person_paid"] } } },
+            {
+              $group: {
+                _id: "$currency",
+                amount: { $sum: "$amount" },
+                count: { $sum: 1 },
+              },
+            },
+            { $sort: { _id: 1 } },
+          ],
+          specialties: [
+            {
+              $match: {
+                status: { $in: ["confirmed", "in_person_unpaid", "in_person_paid"] },
+              },
+            },
+            {
+              $lookup: {
+                from: "doctors",
+                localField: "doctorId",
+                foreignField: "_id",
+                as: "doctor",
+              },
+            },
+            { $unwind: "$doctor" },
+            { $group: { _id: "$doctor.department", count: { $sum: 1 } } },
+            { $sort: { count: -1, _id: 1 } },
+            { $limit: 8 },
+          ],
+        },
+      },
+    ])
+    .toArray();
+  return {
+    totalAppointments: result?.totals[0]?.totalAppointments ?? 0,
+    activeAppointments: result?.active[0]?.activeAppointments ?? 0,
+    revenue: (result?.revenue ?? []).map((entry) => ({
+      currency: entry._id.toUpperCase(),
+      amount: entry.amount,
+      count: entry.count,
+    })),
+    topSpecialties: (result?.specialties ?? []).map((entry) => ({
+      specialty: entry._id,
+      appointments: entry.count,
+    })),
+  };
+}
+
+export async function listAdminPaymentRecords(skip: number, limit: number) {
+  await ensureIndexes();
+  const collection = getDatabase().collection<Appointment>("appointments");
+  const [data, total] = await Promise.all([
+    collection
+      .find({})
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .toArray(),
+    collection.countDocuments({}),
+  ]);
+  return { data, total };
+}
+
 export async function updateSlotAfterPayment(slotId: ObjectId, appointmentId: ObjectId) {
   await getDatabase().collection<AvailabilitySlot>("availability_slots").updateOne(
     { _id: slotId, status: "held", appointmentId },
