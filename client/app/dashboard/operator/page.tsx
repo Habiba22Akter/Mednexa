@@ -3,7 +3,7 @@ import OperatorDashboard from "@/components/operator/OperatorDashboard";
 
 export const metadata: Metadata = {
   title: "Specialist Dashboard",
-  description: "Manage your schedule, patient queue, consultation progress, and earnings.",
+  description: "Manage your schedule and earnings.",
 };
 
 export default function OperatorDashboardPage() {
@@ -17,7 +17,7 @@ export default function OperatorDashboardPage() {
           Operator Dashboard
         </h1>
         <p className="mt-3 text-slate-600">
-          Manage availability, appointments, and your practice metrics.
+          Manage availability and review your practice metrics. Open Schedule Queue to manage appointments.
         </p>
         <div className="mt-8">
           <OperatorDashboard />

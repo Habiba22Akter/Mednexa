@@ -41,7 +41,8 @@ Read [the server README](../server/README.md) for backend setup, MongoDB configu
 - `/contact` — Ticket form, MongoDB storage, configured SMTP notification, demo map, and emergency-care notice.
 - `/profile` — Authenticated name, phone, bio, and ImgBB avatar management.
 - `/dashboard/patient` — Authenticated patient appointments, cancellation of pending bookings, payment history, and Stripe receipts.
-- `/dashboard/operator` — Verified and securely linked operator schedule management, patient queue, attendance/progress, in-person payment recording, appointment-specific patient context, saved prescriptions/consultation notes, and analytics.
+- `/dashboard/operator` — Verified and securely linked operator schedule management and analytics.
+- `/dashboard/operator/queue` — Patient queue, attendance/progress, in-person payment recording, appointment-specific patient context, saved prescriptions, and downloadable consultation notes.
 - `/dashboard/admin` — Admin-only provider/listing review, patient/operator role management, global analytics, and persisted transaction audit.
 - `/appointments`, `/appointments/book`, `/appointments/payment` — Patient appointment list, slot booking, and payment status.
 - `/ai-health-assistant` — Assistant information and safety notice; AI responses are not implemented yet.
