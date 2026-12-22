@@ -1,6 +1,6 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa healthcare-discovery demo. A shared sticky navbar and footer appear on every route. The home page includes an animated specialist/city search, MongoDB-backed top-rated verified specialists, six interactive department cards, a four-step workflow, and clearly labeled fictional metrics and feedback. The doctors catalogue supports specialty, city, and price filters, with booking links for verified profiles. About and Contact pages avoid claiming real provider partnerships or emergency services; contact submissions are saved as support tickets. Authenticated users can manage profile details and upload an avatar through the server-side ImgBB integration. The patient dashboard shows upcoming/completed appointments and confirmed payments, supports cancelling pending checkout sessions, and links to Stripe-issued receipts. Patient booking supports 30-minute availability slots and Stripe Checkout code, but checkout is disabled until an eligible Stripe account and webhook are configured. Demo doctors and appointment availability can be seeded locally.
+The client is a Next.js App Router application for the Mednexa healthcare-discovery demo. A shared sticky navbar and footer appear on every route. The home page includes an animated specialist/city search, MongoDB-backed top-rated verified specialists, six interactive department cards, a four-step workflow, and clearly labeled fictional metrics and feedback. The doctors catalogue supports specialty, city, and price filters, with booking links for verified profiles. About and Contact pages avoid claiming real provider partnerships or emergency services; contact submissions are saved as support tickets. Authenticated users can manage profile details and upload an avatar through the server-side ImgBB integration. The patient dashboard shows appointments and payment records, supports pending-booking cancellation, downloads receipts, and collects post-consultation ratings. The verified operator dashboard manages linked-specialist schedules, appointment progress, in-person payment records, and aggregated earnings/ratings. Patient medical history, symptom logs, prescriptions, and consultation-note attachments are not yet implemented. Online booking requires an eligible Stripe account and webhook; in-person slots are paid at the clinic. Demo doctors and appointment availability can be seeded locally.
 
 The navbar shows Login/Register when signed out and the user's avatar, name, role, and verification badge when signed in. Registration offers User (Patient) or Doctor / Operator; Admin is not a public role choice. Login and registration support email/password and Google OAuth through the server; session JWTs are stored in HttpOnly cookies. Passwords must be at least 6 characters and include an uppercase and lowercase letter. Toast notifications include a close button.
 
@@ -19,7 +19,7 @@ For MongoDB, Google OAuth, ImgBB, SMTP, demo data, and Stripe setup, follow [the
 
 ## Backend API currently available
 
-The backend uses the official MongoDB Node.js driver and a model/service/controller/route structure. The client API base URL is `http://localhost:5001/api`; the main endpoints include `GET /v1/health`, `GET /v1/doctors`, `GET /v1/doctors/featured`, `GET /v1/availability?doctorId=...`, `POST /v1/appointments`, and `POST /v1/support/tickets`.
+The backend uses the official MongoDB Node.js driver and a model/service/controller/route structure. The client API base URL is `http://localhost:5001/api`; the main endpoints include `GET /v1/health`, `GET /v1/doctors`, `GET /v1/doctors/featured`, `GET /v1/availability?doctorId=...`, patient appointment/feedback routes, operator schedule/queue/analytics routes, and `POST /v1/support/tickets`.
 
 Example request:
 
@@ -41,11 +41,12 @@ Read [the server README](../server/README.md) for backend setup, MongoDB configu
 - `/contact` — Ticket form, MongoDB storage, configured SMTP notification, demo map, and emergency-care notice.
 - `/profile` — Authenticated name, phone, bio, and ImgBB avatar management.
 - `/dashboard/patient` — Authenticated patient appointments, cancellation of pending bookings, payment history, and Stripe receipts.
+- `/dashboard/operator` — Verified and securely linked operator schedule management, patient queue, attendance/progress, in-person payment recording, and analytics.
 - `/appointments`, `/appointments/book`, `/appointments/payment` — Patient appointment list, slot booking, and payment status.
 - `/ai-health-assistant` — Assistant information and safety notice; AI responses are not implemented yet.
 - `/login` and `/register` — Email/password sign-in and account creation, plus Google sign-in/account creation.
 
-Remaining phases: real operator onboarding and account-to-doctor linking; admin verification and availability management; configure eligible Stripe/SMTP/ImgBB accounts; replace fictional demo data with verified content; operator/admin dashboards; prescriptions and analytics; AI integration; API tests and deployment verification.
+Remaining phases: operator onboarding and trusted admin profile linking; consent-based medical history, symptoms, prescriptions, and consultation notes; admin dashboard; configure eligible Stripe/SMTP/ImgBB accounts; replace fictional demo data with verified content; AI integration; API tests and deployment verification.
 
 ## Validation
 

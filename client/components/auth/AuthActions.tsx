@@ -200,9 +200,9 @@ export default function AuthActions() {
                 )}
               </div>
             </div>
-            {user.role === "patient" ? (
+            {user.role === "patient" || user.role === "operator" ? (
               <Link
-                href="/dashboard/patient"
+                href={user.role === "operator" ? "/dashboard/operator" : "/dashboard/patient"}
                 role="menuitem"
                 onClick={() => setMenuOpen(false)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
@@ -227,6 +227,16 @@ export default function AuthActions() {
             {user.role === "patient" ? (
               <Link
                 href="/appointments"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
+              >
+                <CalendarClock aria-hidden="true" size={17} className="text-slate-500" />
+                <span className="flex-1">{appointmentsLabel(user.role)}</span>
+              </Link>
+            ) : user.role === "operator" ? (
+              <Link
+                href="/dashboard/operator"
                 role="menuitem"
                 onClick={() => setMenuOpen(false)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"

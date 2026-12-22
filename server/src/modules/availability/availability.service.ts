@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import { AuthRequestError } from "../auth/auth.service.ts";
 import { listAvailabilitySlots } from "../appointments/appointment.model.ts";
+import { findDoctorById } from "../doctors/doctors.model.ts";
 
 function readDate(value: unknown, fallback: Date, field: string) {
   if (value === undefined) return fallback;
@@ -28,11 +29,15 @@ export async function getAvailableSlots(query: Record<string, unknown>) {
   }
 
   const slots = await listAvailabilitySlots(new ObjectId(doctorId), from, to);
+  const doctor = await findDoctorById(doctorId);
   return slots.map((slot) => ({
     id: slot._id.toHexString(),
     doctorId: slot.doctorId.toHexString(),
     startsAt: slot.startsAt.toISOString(),
     endsAt: slot.endsAt.toISOString(),
+    consultationFee: slot.consultationFee ?? doctor?.consultationFee ?? null,
+    currency: (doctor?.currency ?? "bdt").toUpperCase(),
+    mode: slot.mode ?? "online",
     isDemo: slot.isDemo === true,
   }));
 }

@@ -8,6 +8,7 @@ import {
   getAppointmentReceipt,
   getAppointmentPaymentStatus,
   getAppointments,
+  submitAppointmentFeedback,
 } from "./appointment.controller.ts";
 
 export const appointmentRouter = Router();
@@ -21,6 +22,13 @@ const bookingRateLimit = rateLimit({
 });
 
 appointmentRouter.get("/mine", requireAuth, requireRoles("patient"), getAppointments);
+appointmentRouter.patch(
+  "/mine/:appointmentId/feedback",
+  requireClientOrigin,
+  requireAuth,
+  requireRoles("patient"),
+  submitAppointmentFeedback,
+);
 appointmentRouter.get(
   "/mine/:appointmentId/receipt",
   requireAuth,

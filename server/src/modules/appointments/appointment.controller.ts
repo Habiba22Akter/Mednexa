@@ -7,8 +7,9 @@ import {
   cancelMyAppointment,
   createAppointmentCheckout,
   getMyAppointments,
-  getPaymentReceiptUrl,
+  getPaymentReceipt,
   getPaymentReturnStatus,
+  saveMyAppointmentFeedback,
   isStripeCheckoutAvailable,
   processStripeWebhook,
   PaymentConfigurationError,
@@ -45,8 +46,8 @@ export async function createAppointment(req: Request, res: Response) {
       res.status(error.statusCode).json({ success: false, message: error.message });
       return;
     }
-    console.error("Appointment checkout failed:", error instanceof Error ? error.name : "Unknown error.");
-    res.status(500).json({ success: false, message: "Appointment checkout could not be started." });
+    console.error("Appointment creation failed:", error instanceof Error ? error.name : "Unknown error.");
+    res.status(500).json({ success: false, message: "The appointment could not be created." });
   }
 }
 
@@ -55,6 +56,31 @@ export async function getAppointments(req: Request, res: Response) {
   if (!patient) return;
   const data = await getMyAppointments(patient.id);
   res.status(200).json({ success: true, data });
+}
+
+export async function submitAppointmentFeedback(req: Request, res: Response) {
+  const patient = getPatient(req, res);
+  if (!patient) return;
+  const appointmentId = req.params.appointmentId;
+  if (typeof appointmentId !== "string") {
+    res.status(400).json({ success: false, message: "A valid appointment ID is required." });
+    return;
+  }
+
+  try {
+    const data = await saveMyAppointmentFeedback(
+      appointmentId,
+      patient.id,
+      req.body?.rating,
+    );
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    if (error instanceof AuthRequestError) {
+      res.status(error.statusCode).json({ success: false, message: error.message });
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function cancelAppointment(req: Request, res: Response) {
@@ -92,8 +118,16 @@ export async function getAppointmentReceipt(req: Request, res: Response) {
   }
 
   try {
-    const receiptUrl = await getPaymentReceiptUrl(appointmentId, patient.id);
-    res.redirect(302, receiptUrl);
+    const receipt = await getPaymentReceipt(appointmentId, patient.id);
+    if (receipt.type === "redirect") {
+      res.redirect(302, receipt.url);
+      return;
+    }
+    res
+      .status(200)
+      .type("html")
+      .set("Content-Disposition", `attachment; filename="${receipt.filename}"`)
+      .send(receipt.html);
   } catch (error) {
     if (
       error instanceof AuthRequestError ||

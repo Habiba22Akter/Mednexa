@@ -2,13 +2,25 @@ import { ObjectId, type Filter, type WithId } from "mongodb";
 import { getDatabase } from "../../config/db.ts";
 
 export type SlotStatus = "available" | "held" | "booked";
-export type AppointmentStatus = "pending_payment" | "confirmed" | "cancelled" | "payment_failed";
+export type SlotMode = "online" | "in_person";
+export type AppointmentStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "in_person_unpaid"
+  | "in_person_paid"
+  | "cancelled"
+  | "payment_failed";
+export type ConsultationStatus = "pending" | "in_progress" | "completed";
+export type AttendanceStatus = "attended" | "no_show";
 
 export interface AvailabilitySlot {
   doctorId: ObjectId;
   startsAt: Date;
   endsAt: Date;
   status: SlotStatus;
+  consultationFee?: number;
+  mode?: SlotMode;
+  occupancyKeys?: number[];
   isDemo?: boolean;
   heldBy?: ObjectId;
   holdExpiresAt?: Date;
@@ -23,6 +35,12 @@ export interface Appointment {
   status: AppointmentStatus;
   amount: number;
   currency: string;
+  consultationStatus?: ConsultationStatus;
+  attendanceStatus?: AttendanceStatus;
+  feedbackRating?: number;
+  paidAt?: Date;
+  paidBy?: ObjectId;
+  mode?: SlotMode;
   stripeSessionId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -37,6 +55,10 @@ async function ensureIndexes() {
       database.collection<AvailabilitySlot>("availability_slots").createIndex(
         { doctorId: 1, startsAt: 1 },
         { unique: true },
+      ),
+      database.collection<AvailabilitySlot>("availability_slots").createIndex(
+        { doctorId: 1, occupancyKeys: 1 },
+        { unique: true, partialFilterExpression: { occupancyKeys: { $exists: true } } },
       ),
       database.collection<Appointment>("appointments").createIndex(
         { patientId: 1, createdAt: -1 },
@@ -83,6 +105,67 @@ export async function listAvailabilitySlots(
     .find(filters)
     .sort({ startsAt: 1 })
     .toArray();
+}
+
+export async function listDoctorSlots(
+  doctorId: ObjectId,
+  from: Date,
+  to: Date,
+): Promise<WithId<AvailabilitySlot>[]> {
+  await ensureIndexes();
+  return getDatabase()
+    .collection<AvailabilitySlot>("availability_slots")
+    .find({ doctorId, startsAt: { $gte: from, $lt: to } })
+    .sort({ startsAt: 1 })
+    .limit(500)
+    .toArray();
+}
+
+export async function findOverlappingAvailabilitySlot(
+  doctorId: ObjectId,
+  startsAt: Date,
+  endsAt: Date,
+  excludeSlotId?: ObjectId,
+) {
+  await ensureIndexes();
+  return getDatabase().collection<AvailabilitySlot>("availability_slots").findOne({
+    doctorId,
+    ...(excludeSlotId ? { _id: { $ne: excludeSlotId } } : {}),
+    startsAt: { $lt: endsAt },
+    endsAt: { $gt: startsAt },
+    status: { $in: ["available", "held", "booked"] },
+  });
+}
+
+export async function createDoctorSlot(
+  input: Omit<AvailabilitySlot, "createdAt">,
+): Promise<WithId<AvailabilitySlot>> {
+  await ensureIndexes();
+  const slot: AvailabilitySlot = { ...input, createdAt: new Date() };
+  const result = await getDatabase().collection<AvailabilitySlot>("availability_slots").insertOne(slot);
+  return { ...slot, _id: result.insertedId };
+}
+
+export async function updateDoctorSlot(
+  slotId: ObjectId,
+  doctorId: ObjectId,
+  input: Pick<AvailabilitySlot, "startsAt" | "endsAt" | "consultationFee" | "mode" | "occupancyKeys">,
+) {
+  await ensureIndexes();
+  return getDatabase().collection<AvailabilitySlot>("availability_slots").updateOne(
+    { _id: slotId, doctorId, status: "available", startsAt: { $gt: new Date() } },
+    { $set: input },
+  );
+}
+
+export async function deleteDoctorSlot(slotId: ObjectId, doctorId: ObjectId) {
+  await ensureIndexes();
+  return getDatabase().collection<AvailabilitySlot>("availability_slots").deleteOne({
+    _id: slotId,
+    doctorId,
+    status: "available",
+    startsAt: { $gt: new Date() },
+  });
 }
 
 export async function reserveAvailabilitySlot(
@@ -165,8 +248,12 @@ export async function setAppointmentStatus(
   appointmentId: ObjectId,
   status: AppointmentStatus,
 ) {
+  const allowedCurrentStatuses: AppointmentStatus[] =
+    status === "cancelled"
+      ? ["pending_payment", "in_person_unpaid"]
+      : ["pending_payment"];
   return getDatabase().collection<Appointment>("appointments").updateOne(
-    { _id: appointmentId, status: "pending_payment" },
+    { _id: appointmentId, status: { $in: allowedCurrentStatuses } },
     { $set: { status, updatedAt: new Date() } },
   );
 }
@@ -211,6 +298,179 @@ export async function listPatientAppointments(patientId: ObjectId) {
     .toArray();
 }
 
+export async function listDoctorAppointments(doctorId: ObjectId) {
+  await ensureIndexes();
+  return getDatabase()
+    .collection<Appointment>("appointments")
+    .find({
+      doctorId,
+      status: { $in: ["confirmed", "in_person_unpaid", "in_person_paid"] },
+    })
+    .sort({ createdAt: -1 })
+    .limit(200)
+    .toArray();
+}
+
+export async function findDoctorAppointment(appointmentId: ObjectId, doctorId: ObjectId) {
+  await ensureIndexes();
+  return getDatabase().collection<Appointment>("appointments").findOne({
+    _id: appointmentId,
+    doctorId,
+  });
+}
+
+export async function updateDoctorAppointmentAttendance(
+  appointmentId: ObjectId,
+  doctorId: ObjectId,
+  attendanceStatus: AttendanceStatus,
+) {
+  await ensureIndexes();
+  return getDatabase().collection<Appointment>("appointments").updateOne(
+    {
+      _id: appointmentId,
+      doctorId,
+      status: { $in: ["confirmed", "in_person_unpaid", "in_person_paid"] },
+      $or: [{ consultationStatus: "pending" }, { consultationStatus: { $exists: false } }],
+    },
+    { $set: { attendanceStatus, updatedAt: new Date() } },
+  );
+}
+
+export async function updateDoctorAppointmentProgress(
+  appointmentId: ObjectId,
+  doctorId: ObjectId,
+  consultationStatus: Exclude<ConsultationStatus, "pending">,
+) {
+  await ensureIndexes();
+  const lifecycleFilter: Filter<Appointment> =
+    consultationStatus === "in_progress"
+      ? { $or: [{ consultationStatus: "pending" }, { consultationStatus: { $exists: false } }] }
+      : { consultationStatus: "in_progress" };
+  return getDatabase().collection<Appointment>("appointments").updateOne(
+    {
+      _id: appointmentId,
+      doctorId,
+      status: { $in: ["confirmed", "in_person_unpaid", "in_person_paid"] },
+      ...lifecycleFilter,
+      ...(consultationStatus === "in_progress" ? { attendanceStatus: { $ne: "no_show" } } : {}),
+    },
+    {
+      $set: {
+        consultationStatus,
+        ...(consultationStatus === "in_progress" ? { attendanceStatus: "attended" as const } : {}),
+        updatedAt: new Date(),
+      },
+    },
+  );
+}
+
+export async function markInPersonPaymentReceived(
+  appointmentId: ObjectId,
+  doctorId: ObjectId,
+  operatorId: ObjectId,
+) {
+  await ensureIndexes();
+  return getDatabase().collection<Appointment>("appointments").updateOne(
+    { _id: appointmentId, doctorId, status: "in_person_unpaid" },
+    {
+      $set: {
+        status: "in_person_paid",
+        paidAt: new Date(),
+        paidBy: operatorId,
+        updatedAt: new Date(),
+      },
+    },
+  );
+}
+
+export async function saveAppointmentFeedback(
+  appointmentId: ObjectId,
+  patientId: ObjectId,
+  rating: number,
+) {
+  await ensureIndexes();
+  return getDatabase().collection<Appointment>("appointments").updateOne(
+    {
+      _id: appointmentId,
+      patientId,
+      status: { $in: ["confirmed", "in_person_paid"] },
+      consultationStatus: "completed",
+      feedbackRating: { $exists: false },
+    },
+    { $set: { feedbackRating: rating, updatedAt: new Date() } },
+  );
+}
+
+export async function getDoctorAppointmentAnalytics(doctorIds: ObjectId[]) {
+  await ensureIndexes();
+  const [result] = await getDatabase()
+    .collection<Appointment>("appointments")
+    .aggregate<{
+      overview: Array<{ totalAppointments: number; paidAppointments: number }>;
+      revenue: Array<{ _id: string; amount: number; count: number }>;
+      feedback: Array<{ average: number; count: number }>;
+    }>([
+      {
+        $match: {
+          doctorId: { $in: doctorIds },
+          status: { $in: ["confirmed", "in_person_unpaid", "in_person_paid"] },
+        },
+      },
+      {
+        $facet: {
+          overview: [
+            {
+              $group: {
+                _id: null,
+                totalAppointments: { $sum: 1 },
+                paidAppointments: {
+                  $sum: {
+                    $cond: [{ $in: ["$status", ["confirmed", "in_person_paid"]] }, 1, 0],
+                  },
+                },
+              },
+            },
+            { $project: { _id: 0, totalAppointments: 1, paidAppointments: 1 } },
+          ],
+          revenue: [
+            { $match: { status: { $in: ["confirmed", "in_person_paid"] } } },
+            {
+              $group: {
+                _id: "$currency",
+                amount: { $sum: "$amount" },
+                count: { $sum: 1 },
+              },
+            },
+          ],
+          feedback: [
+            { $match: { feedbackRating: { $type: "number" } } },
+            {
+              $group: {
+                _id: null,
+                average: { $avg: "$feedbackRating" },
+                count: { $sum: 1 },
+              },
+            },
+            { $project: { _id: 0, average: 1, count: 1 } },
+          ],
+        },
+      },
+    ])
+    .toArray();
+
+  return {
+    totalAppointments: result?.overview[0]?.totalAppointments ?? 0,
+    paidAppointments: result?.overview[0]?.paidAppointments ?? 0,
+    revenue: (result?.revenue ?? []).map((entry) => ({
+      currency: entry._id.toUpperCase(),
+      amount: entry.amount,
+      count: entry.count,
+    })),
+    feedbackAverage: result?.feedback[0]?.average ?? null,
+    feedbackCount: result?.feedback[0]?.count ?? 0,
+  };
+}
+
 export async function updateSlotAfterPayment(slotId: ObjectId, appointmentId: ObjectId) {
   await getDatabase().collection<AvailabilitySlot>("availability_slots").updateOne(
     { _id: slotId, status: "held", appointmentId },
@@ -221,9 +481,33 @@ export async function updateSlotAfterPayment(slotId: ObjectId, appointmentId: Ob
   );
 }
 
+export async function markAvailabilitySlotBookedWithoutPayment(
+  slotId: ObjectId,
+  patientId: ObjectId,
+  appointmentId: ObjectId,
+) {
+  return getDatabase().collection<AvailabilitySlot>("availability_slots").updateOne(
+    { _id: slotId, status: "held", heldBy: patientId, appointmentId },
+    {
+      $set: { status: "booked" },
+      $unset: { heldBy: "", holdExpiresAt: "" },
+    },
+  );
+}
+
 export async function releaseSlotAfterPaymentExpiry(slotId: ObjectId, appointmentId: ObjectId) {
   await getDatabase().collection<AvailabilitySlot>("availability_slots").updateOne(
     { _id: slotId, status: "held", appointmentId },
+    {
+      $set: { status: "available" },
+      $unset: { heldBy: "", holdExpiresAt: "", appointmentId: "" },
+    },
+  );
+}
+
+export async function releaseCancelledAppointmentSlot(slotId: ObjectId, appointmentId: ObjectId) {
+  await getDatabase().collection<AvailabilitySlot>("availability_slots").updateOne(
+    { _id: slotId, status: { $in: ["held", "booked"] }, appointmentId },
     {
       $set: { status: "available" },
       $unset: { heldBy: "", holdExpiresAt: "", appointmentId: "" },

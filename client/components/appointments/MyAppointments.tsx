@@ -9,7 +9,13 @@ interface AppointmentItem {
   id: string;
   doctorName: string;
   startsAt: string | null;
-  status: "pending_payment" | "confirmed" | "cancelled" | "payment_failed";
+  status:
+    | "pending_payment"
+    | "confirmed"
+    | "in_person_unpaid"
+    | "in_person_paid"
+    | "cancelled"
+    | "payment_failed";
   amount: number;
   currency: string;
 }
@@ -17,6 +23,8 @@ interface AppointmentItem {
 const statusLabels: Record<AppointmentItem["status"], string> = {
   pending_payment: "Awaiting payment",
   confirmed: "Confirmed",
+  in_person_unpaid: "Pay at clinic",
+  in_person_paid: "Paid at clinic",
   cancelled: "Cancelled",
   payment_failed: "Payment failed",
 };

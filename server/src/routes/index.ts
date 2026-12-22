@@ -6,6 +6,7 @@ import { appointmentRouter } from "../modules/appointments/appointment.route.ts"
 import { paymentRouter } from "../modules/payments/payment.route.ts";
 import { supportRouter } from "../modules/support/support.route.ts";
 import { trainRouter } from "../modules/train/train.route.ts";
+import { operatorRouter } from "../modules/operator/operator.route.ts";
 
 const router = Router();
 
@@ -21,6 +22,7 @@ router.get("/health", (_req, res) => {
 router.use("/auth", authRouter);
 router.use("/appointments", appointmentRouter);
 router.use("/payments", paymentRouter);
+router.use("/operators", operatorRouter);
 
 router.use('/trains', trainRouter);
 

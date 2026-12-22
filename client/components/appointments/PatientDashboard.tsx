@@ -17,6 +17,8 @@ import { API_URL, apiRequest } from "@/lib/api";
 type AppointmentStatus =
   | "pending_payment"
   | "confirmed"
+  | "in_person_unpaid"
+  | "in_person_paid"
   | "cancelled"
   | "payment_failed";
 
@@ -25,6 +27,9 @@ interface AppointmentItem {
   doctorName: string;
   startsAt: string | null;
   status: AppointmentStatus;
+  consultationStatus: "pending" | "in_progress" | "completed";
+  feedbackRating: number | null;
+  mode: "online" | "in_person";
   amount: number;
   currency: string;
 }
@@ -57,26 +62,39 @@ function formatMoney(amount: number, currency: string) {
 
 function isCompleted(item: AppointmentItem, now: number | null) {
   return (
-    item.status === "confirmed" &&
-    item.startsAt !== null &&
-    now !== null &&
-    new Date(item.startsAt).getTime() < now
+    item.consultationStatus === "completed" ||
+    ((item.status === "confirmed" || item.status === "in_person_paid") &&
+      item.startsAt !== null &&
+      now !== null &&
+      new Date(item.startsAt).getTime() < now)
   );
+}
+
+function isPast(item: AppointmentItem, now: number | null) {
+  return item.startsAt !== null && now !== null && new Date(item.startsAt).getTime() < now;
 }
 
 function statusLabel(item: AppointmentItem, now: number | null) {
   if (isCompleted(item, now)) return "Completed";
   if (item.status === "pending_payment") return "Pending";
   if (item.status === "confirmed") return "Confirmed";
+  if (item.status === "in_person_unpaid") return "Pay at clinic";
+  if (item.status === "in_person_paid") return "Paid at clinic";
   if (item.status === "cancelled") return "Cancelled";
   return "Payment failed";
 }
 
 function statusClass(item: AppointmentItem, now: number | null) {
-  if (isCompleted(item, now) || item.status === "confirmed") {
+  if (
+    isCompleted(item, now) ||
+    item.status === "confirmed" ||
+    item.status === "in_person_paid"
+  ) {
     return "bg-green-50 text-green-800";
   }
-  if (item.status === "pending_payment") return "bg-amber-50 text-amber-800";
+  if (item.status === "pending_payment" || item.status === "in_person_unpaid") {
+    return "bg-amber-50 text-amber-800";
+  }
   if (item.status === "cancelled") return "bg-slate-100 text-slate-700";
   return "bg-red-50 text-red-800";
 }
@@ -108,7 +126,7 @@ function AppointmentCard({
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <p className="font-semibold text-slate-800">{formatMoney(item.amount, item.currency)}</p>
-        {item.status === "pending_payment" && (
+        {(item.status === "pending_payment" || item.status === "in_person_unpaid") && (
           <button
             type="button"
             onClick={() => onCancel(item.id)}
@@ -167,8 +185,12 @@ export default function PatientDashboard() {
     () =>
       items.filter(
         (item) =>
-          (item.status === "pending_payment" || item.status === "confirmed") &&
-          !isCompleted(item, now),
+          (item.status === "pending_payment" ||
+            item.status === "confirmed" ||
+            item.status === "in_person_unpaid" ||
+            item.status === "in_person_paid") &&
+          !isCompleted(item, now) &&
+          !isPast(item, now),
       ),
     [items, now],
   );
@@ -177,22 +199,23 @@ export default function PatientDashboard() {
       items.filter(
         (item) =>
           isCompleted(item, now) ||
+          isPast(item, now) ||
           item.status === "cancelled" ||
           item.status === "payment_failed",
       ),
     [items, now],
   );
   const paidAppointments = useMemo(
-    () => items.filter((item) => item.status === "confirmed"),
+    () => items.filter((item) => item.status === "confirmed" || item.status === "in_person_paid"),
     [items],
   );
   const completedCount = items.filter((item) => isCompleted(item, now)).length;
+  const [feedbackSubmittingId, setFeedbackSubmittingId] = useState("");
 
   async function cancelAppointment(appointmentId: string) {
-    if (!window.confirm("Cancel this pending appointment? The payment session will be closed.")) {
+    if (!window.confirm("Cancel this appointment?")) {
       return;
     }
-
     setCancellingId(appointmentId);
     setError("");
     try {
@@ -209,6 +232,27 @@ export default function PatientDashboard() {
       setError(reason instanceof Error ? reason.message : "Could not cancel this appointment.");
     } finally {
       setCancellingId("");
+    }
+  }
+
+  async function submitFeedback(appointmentId: string, rating: number) {
+    setFeedbackSubmittingId(appointmentId);
+    setError("");
+    try {
+      await apiRequest(`/v1/appointments/mine/${encodeURIComponent(appointmentId)}/feedback`, {
+        method: "PATCH",
+        credentials: "include",
+        body: JSON.stringify({ rating }),
+      });
+      setItems((current) =>
+        current.map((item) =>
+          item.id === appointmentId ? { ...item, feedbackRating: rating } : item,
+        ),
+      );
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not submit your rating.");
+    } finally {
+      setFeedbackSubmittingId("");
     }
   }
 
@@ -304,13 +348,21 @@ export default function PatientDashboard() {
         {past.length > 0 ? (
           <div className="grid gap-4">
             {past.map((item) => (
-              <AppointmentCard
-                key={item.id}
-                item={item}
-                now={now}
-                cancelling={false}
-                onCancel={cancelAppointment}
-              />
+              <div key={item.id} className="space-y-3">
+                <AppointmentCard
+                  item={item}
+                  now={now}
+                  cancelling={false}
+                  onCancel={cancelAppointment}
+                />
+                {item.consultationStatus === "completed" && (
+                  <FeedbackRating
+                    value={item.feedbackRating}
+                    submitting={feedbackSubmittingId === item.id}
+                    onRate={(rating) => void submitFeedback(item.id, rating)}
+                  />
+                )}
+              </div>
             ))}
           </div>
         ) : (
@@ -341,7 +393,9 @@ export default function PatientDashboard() {
                   <p className="mt-1 text-sm text-slate-600">
                     Appointment: {formatDhakaTime(item.startsAt)}
                   </p>
-                  <p className="mt-1 text-sm font-medium text-green-700">Payment confirmed</p>
+                  <p className="mt-1 text-sm font-medium text-green-700">
+                    {item.status === "in_person_paid" ? "Paid at clinic" : "Payment confirmed"}
+                  </p>
                 </div>
                 <div className="flex items-center gap-4">
                   <p className="font-semibold text-slate-900">
@@ -410,5 +464,44 @@ function EmptyState({ message }: { message: string }) {
     <p className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-600">
       {message}
     </p>
+  );
+}
+
+function FeedbackRating({
+  value,
+  submitting,
+  onRate,
+}: {
+  value: number | null;
+  submitting: boolean;
+  onRate: (rating: number) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-5 py-3">
+      <p className="text-sm font-medium text-slate-700">
+        {value ? `Your rating: ${value}/5` : "Rate this consultation"}
+      </p>
+      {value ? (
+        <span aria-label={`${value} out of 5 stars`} className="text-amber-500">
+          {"★".repeat(value)}{"☆".repeat(5 - value)}
+        </span>
+      ) : (
+        <div role="group" aria-label="Consultation rating" className="flex gap-1">
+          {[1, 2, 3, 4, 5].map((rating) => (
+            <button
+              key={rating}
+              type="button"
+              onClick={() => onRate(rating)}
+              disabled={submitting}
+              aria-label={`Rate ${rating} out of 5`}
+              className="rounded px-1 text-xl text-amber-500 hover:bg-amber-50 disabled:opacity-50"
+            >
+              ★
+            </button>
+          ))}
+        </div>
+      )}
+      {submitting && <span className="text-xs text-slate-500">Saving…</span>}
+    </div>
   );
 }

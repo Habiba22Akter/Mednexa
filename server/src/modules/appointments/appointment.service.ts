@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import Stripe from "stripe";
 import type { PublicAuthAccount } from "../auth/auth.service.ts";
 import { AuthRequestError } from "../auth/auth.service.ts";
+import { findAuthAccountById } from "../auth/auth.model.ts";
 import { findDoctorById } from "../doctors/doctors.model.ts";
 import {
   attachAppointmentToSlot,
@@ -13,10 +14,13 @@ import {
   findAppointmentByStripeSessionForPatient,
   findAvailabilitySlot,
   listPatientAppointments,
+  markAvailabilitySlotBookedWithoutPayment,
   releaseAppointmentSlot,
+  releaseCancelledAppointmentSlot,
   releaseExpiredAvailabilitySlot,
   releaseSlotAfterPaymentExpiry,
   reserveAvailabilitySlot,
+  saveAppointmentFeedback,
   setAppointmentStatus,
   setStripeSession,
   updateSlotAfterPayment,
@@ -130,7 +134,6 @@ export async function createAppointmentCheckout(
   slotIdValue: unknown,
   clientOrigin: string | undefined,
 ) {
-  const stripe = getStripeClient();
   if (typeof slotIdValue !== "string" || !ObjectId.isValid(slotIdValue)) {
     throw new AuthRequestError("Choose a valid available time slot.", 400);
   }
@@ -144,18 +147,24 @@ export async function createAppointmentCheckout(
   if (!doctor || doctor.isVerified !== true) {
     throw new AuthRequestError("This specialist is not available for booking.", 404);
   }
-  if (!Number.isFinite(doctor.consultationFee) || doctor.consultationFee <= 0) {
+  const mode = slot.mode ?? "online";
+  if (mode !== "online" && mode !== "in_person") {
+    throw new AuthRequestError("This time slot has an invalid consultation mode.", 409);
+  }
+  const consultationFee = slot.consultationFee ?? doctor.consultationFee;
+  if (!Number.isFinite(consultationFee) || consultationFee <= 0) {
     throw new AuthRequestError("This specialist does not have a valid consultation fee.", 400);
   }
 
-  const amount = Math.round(doctor.consultationFee * 100);
+  const amount = Math.round(consultationFee * 100);
   if (!Number.isSafeInteger(amount) || amount < 1) {
     throw new AuthRequestError("The consultation fee is not valid for payment.", 400);
   }
   const currency = (doctor.currency || process.env.STRIPE_CURRENCY || "bdt").toLowerCase();
   if (!/^[a-z]{3}$/.test(currency)) {
-    throw new AuthRequestError("Stripe currency must be a three-letter ISO code.", 400);
+    throw new AuthRequestError("The consultation currency must be a three-letter ISO code.", 400);
   }
+  const stripe = mode === "online" ? getStripeClient() : null;
 
   const patientId = new ObjectId(patient.id);
   await releaseExpiredHoldSafely(slotId, slot.status, slot.holdExpiresAt);
@@ -173,13 +182,31 @@ export async function createAppointmentCheckout(
       patientId,
       doctorId: doctor._id,
       slotId,
-      status: "pending_payment",
+      status: mode === "online" ? "pending_payment" : "in_person_unpaid",
       amount,
       currency,
+      mode,
+      consultationStatus: "pending",
     });
     appointmentId = appointment._id;
     await attachAppointmentToSlot(slotId, patientId, appointment._id);
 
+    if (mode === "in_person") {
+      const booked = await markAvailabilitySlotBookedWithoutPayment(
+        slotId,
+        patientId,
+        appointment._id,
+      );
+      if (booked.modifiedCount !== 1) {
+        throw new Error("The in-person appointment slot could not be confirmed.");
+      }
+      return {
+        appointmentId: appointment._id.toHexString(),
+        paymentRequired: false,
+      };
+    }
+
+    if (!stripe) throw new Error("Stripe is required for online appointments.");
     const clientUrl = getConfiguredClientOrigin(clientOrigin);
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -213,10 +240,11 @@ export async function createAppointmentCheckout(
     return {
       appointmentId: appointment._id.toHexString(),
       checkoutUrl: session.url,
+      paymentRequired: true,
       holdExpiresAt: holdExpiresAt.toISOString(),
     };
   } catch (error) {
-    if (checkoutSession?.status === "open") {
+    if (stripe && checkoutSession?.status === "open") {
       try {
         await stripe.checkout.sessions.expire(checkoutSession.id);
       } catch (expireError) {
@@ -226,7 +254,22 @@ export async function createAppointmentCheckout(
         );
       }
     }
-    if (appointmentId) await setAppointmentStatus(appointmentId, "payment_failed");
+    if (appointmentId) {
+      const statusResult = await setAppointmentStatus(
+        appointmentId,
+        mode === "in_person" ? "cancelled" : "payment_failed",
+      );
+      if (mode === "in_person" && statusResult.modifiedCount === 1) {
+        try {
+          await releaseCancelledAppointmentSlot(slotId, appointmentId);
+        } catch (releaseError) {
+          console.error(
+            "Could not release a failed in-person slot booking:",
+            releaseError instanceof Error ? releaseError.name : "Unknown error.",
+          );
+        }
+      }
+    }
     try {
       await releaseAppointmentSlot(slotId, patientId, appointmentId);
     } catch (releaseError) {
@@ -236,6 +279,10 @@ export async function createAppointmentCheckout(
       );
     }
     if (error instanceof AuthRequestError || error instanceof PaymentConfigurationError) throw error;
+    if (mode === "in_person") {
+      console.error("In-person appointment creation failed:", error instanceof Error ? error.name : "Unknown error.");
+      throw error;
+    }
     console.error("Stripe Checkout session creation failed:", error instanceof Error ? error.name : "Unknown error.");
     throw new PaymentProviderError("Stripe Checkout could not be started. Please try again later.");
   }
@@ -257,11 +304,49 @@ export async function getMyAppointments(patientIdValue: string) {
       startsAt: slot?.startsAt.toISOString() ?? null,
       endsAt: slot?.endsAt.toISOString() ?? null,
       status: appointment.status,
+      consultationStatus: appointment.consultationStatus ?? "pending",
+      feedbackRating: appointment.feedbackRating ?? null,
+      mode: appointment.mode ?? slot?.mode ?? "online",
       amount: appointment.amount,
       currency: appointment.currency,
       createdAt: appointment.createdAt.toISOString(),
     };
   }));
+}
+
+export async function saveMyAppointmentFeedback(
+  appointmentIdValue: string,
+  patientIdValue: string,
+  ratingValue: unknown,
+) {
+  if (!ObjectId.isValid(appointmentIdValue)) {
+    throw new AuthRequestError("A valid appointment ID is required.", 400);
+  }
+  if (!ObjectId.isValid(patientIdValue)) {
+    throw new AuthRequestError("A valid patient session is required.", 401);
+  }
+  if (typeof ratingValue !== "number" || !Number.isInteger(ratingValue) || ratingValue < 1 || ratingValue > 5) {
+    throw new AuthRequestError("Feedback rating must be a whole number from 1 to 5.", 400);
+  }
+
+  const appointmentId = new ObjectId(appointmentIdValue);
+  const result = await saveAppointmentFeedback(
+    appointmentId,
+    new ObjectId(patientIdValue),
+    ratingValue,
+  );
+  if (result.modifiedCount !== 1) {
+    const appointment = await findAppointmentByIdForPatient(
+      appointmentId,
+      new ObjectId(patientIdValue),
+    );
+    if (!appointment) throw new AuthRequestError("Appointment was not found.", 404);
+    throw new AuthRequestError(
+      "Feedback can be submitted once, after the consultation is completed.",
+      409,
+    );
+  }
+  return { appointmentId: appointmentId.toHexString(), rating: ratingValue };
 }
 
 export async function cancelMyAppointment(appointmentIdValue: string, patientIdValue: string) {
@@ -279,6 +364,14 @@ export async function cancelMyAppointment(appointmentIdValue: string, patientIdV
   if (appointment.status === "cancelled") {
     await releaseSlotAfterPaymentExpiry(appointment.slotId, appointment._id);
     return { id: appointment._id.toHexString(), status: appointment.status };
+  }
+  if (appointment.status === "in_person_unpaid") {
+    const result = await setAppointmentStatus(appointmentId, "cancelled");
+    if (result.modifiedCount !== 1) {
+      throw new AuthRequestError("The appointment could not be cancelled. Refresh and try again.", 409);
+    }
+    await releaseCancelledAppointmentSlot(appointment.slotId, appointmentId);
+    return { id: appointment._id.toHexString(), status: "cancelled" as const };
   }
   if (appointment.status !== "pending_payment") {
     throw new AuthRequestError("Only pending appointments can be cancelled.", 409);
@@ -337,7 +430,16 @@ export async function cancelMyAppointment(appointmentIdValue: string, patientIdV
   return { id: appointment._id.toHexString(), status: "cancelled" as const };
 }
 
-export async function getPaymentReceiptUrl(appointmentIdValue: string, patientIdValue: string) {
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export async function getPaymentReceipt(appointmentIdValue: string, patientIdValue: string) {
   if (!ObjectId.isValid(appointmentIdValue)) {
     throw new AuthRequestError("A valid appointment ID is required.", 400);
   }
@@ -350,6 +452,38 @@ export async function getPaymentReceiptUrl(appointmentIdValue: string, patientId
     new ObjectId(patientIdValue),
   );
   if (!appointment) throw new AuthRequestError("Appointment was not found.", 404);
+  if (appointment.status === "in_person_paid" && appointment.paidAt && appointment.paidBy) {
+    const [doctor, slot, patient] = await Promise.all([
+      findDoctorById(appointment.doctorId.toHexString()),
+      findAvailabilitySlot(appointment.slotId.toHexString()),
+      findAuthAccountById(patientIdValue),
+    ]);
+    const amount = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: appointment.currency.toUpperCase(),
+    }).format(appointment.amount / 100);
+    const html = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mednexa payment receipt</title>
+<style>body{font-family:Arial,sans-serif;color:#0f172a;margin:0;padding:40px;background:#f8fafc}.receipt{max-width:680px;margin:auto;padding:32px;background:white;border:1px solid #e2e8f0;border-radius:16px}h1{color:#0f766e}dl{display:grid;grid-template-columns:180px 1fr;gap:12px}dt{color:#475569}dd{margin:0;font-weight:600}@media print{body{padding:0;background:white}.receipt{border:0}}</style></head>
+<body><main class="receipt"><h1>Mednexa payment receipt</h1>
+<p>In-person payment recorded by the clinic.</p>
+<dl>
+<dt>Receipt reference</dt><dd>${appointment._id.toHexString()}</dd>
+<dt>Patient</dt><dd>${escapeHtml(patient?.name ?? "Patient")}</dd>
+<dt>Specialist</dt><dd>${escapeHtml(doctor?.name ?? "Specialist")}</dd>
+<dt>Clinic</dt><dd>${escapeHtml(doctor?.clinicAffiliation ?? doctor?.location ?? "Not specified")}</dd>
+<dt>Appointment time</dt><dd>${slot?.startsAt.toISOString() ?? "Unavailable"}</dd>
+<dt>Amount recorded</dt><dd>${escapeHtml(amount)}</dd>
+<dt>Payment method</dt><dd>In person</dd>
+<dt>Payment recorded at</dt><dd>${appointment.paidAt.toISOString()}</dd>
+</dl><p>Keep this receipt for your records.</p></main></body></html>`;
+    return {
+      type: "download" as const,
+      filename: `mednexa-receipt-${appointment._id.toHexString()}.html`,
+      html,
+    };
+  }
   if (appointment.status !== "confirmed" || !appointment.stripeSessionId) {
     throw new AuthRequestError("A receipt is not available for this appointment.", 404);
   }
@@ -397,7 +531,7 @@ export async function getPaymentReceiptUrl(appointmentIdValue: string, patientId
   if (!charge?.receipt_url) {
     throw new AuthRequestError("A receipt is not available for this appointment yet.", 404);
   }
-  return charge.receipt_url;
+  return { type: "redirect" as const, url: charge.receipt_url };
 }
 
 export async function getPaymentReturnStatus(sessionId: string, patientIdValue: string) {

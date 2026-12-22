@@ -83,16 +83,34 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `POST /api/v1/auth/logout` clears the session cookie.
 - `POST /api/v1/support/tickets` validates and stores a support ticket, then attempts SMTP notification.
 - `GET /api/v1/payments/status` reports whether Stripe checkout is enabled.
-- `POST /api/v1/appointments` creates a patient-only, collision-safe slot reservation and Stripe Checkout session when enabled.
+- `POST /api/v1/appointments` creates a patient-only reservation, using Stripe Checkout for online slots and pay-at-clinic status for in-person slots.
 - `GET /api/v1/appointments/mine` lists the signed-in patient's appointments.
+- `PATCH /api/v1/appointments/mine/:appointmentId/feedback` records a one-time 1-5 rating after a consultation is completed.
 - `POST /api/v1/appointments/mine/:appointmentId/cancel` cancels a patient's pending appointment after verifying/expiring its Stripe session and releasing the held slot.
-- `GET /api/v1/appointments/mine/:appointmentId/receipt` redirects the owning patient to the Stripe-issued receipt for a confirmed payment.
+- `GET /api/v1/appointments/mine/:appointmentId/receipt` downloads an in-person receipt or redirects the owning patient to a Stripe-issued receipt.
 - `GET /api/v1/appointments/payment/:sessionId` returns the signed-in patient's payment state.
 - `POST /api/v1/payments/webhook` verifies Stripe signatures and confirms or releases appointment slots.
+- `GET /api/v1/operators/me` returns the verified operator's securely linked specialist profile.
+- `GET /api/v1/operators/me/slots` lists the linked specialist's schedule.
+- `POST /api/v1/operators/me/slots`, `PATCH /api/v1/operators/me/slots/:slotId`, and `DELETE /api/v1/operators/me/slots/:slotId` manage future availability; overlapping time ranges are rejected.
+- `GET /api/v1/operators/me/appointments` returns the linked specialist's patient queue and appointment contact details.
+- `PATCH /api/v1/operators/me/appointments/:appointmentId/attendance` marks attendance or no-show.
+- `PATCH /api/v1/operators/me/appointments/:appointmentId/progress` advances a consultation from pending to in-progress to completed.
+- `PATCH /api/v1/operators/me/appointments/:appointmentId/payment` records an in-person payment received at the clinic.
+- `GET /api/v1/operators/me/analytics` returns appointment, paid revenue by currency, and submitted patient-rating aggregates.
 
 Registration requires a name, valid email, password with at least 6 characters including uppercase and lowercase letters, and optional patient/operator role and profile image URL. The public role choices are User (stored as `patient`) and Doctor / Operator; Admin is never selectable during public registration. Passwords are validated and hashed with bcrypt before storage. Newly registered operator accounts have `operatorStatus: "pending"` until verified. Authentication uses a 7-day JWT in an HttpOnly, SameSite cookie. Credential endpoints require the configured frontend Origin and are rate-limited. OAuth start requires the configured frontend Origin and uses a short-lived HttpOnly state cookie to validate the callback; Google accounts must have a verified email. A verified Google email can link to an existing account; repeated Google sign-ins keep the account's existing role.
 
-The reusable `requireAuth` and `requireRoles(...)` middleware verifies the session against the current account and supports `admin`, `operator`, and `patient` roles. Apply both guards to private API routes (`requireAuth` before `requireRoles`). Admin accounts must be assigned through trusted database access, not public registration; to promote an existing trusted account in MongoDB, run `db.users.updateOne({ email: "admin@example.com" }, { $set: { role: "admin" } })` with its real email. Keep Atlas access restricted and do not expose admin role selection to clients.
+The reusable `requireAuth` and `requireRoles(...)` middleware verifies the session against the current account and supports `admin`, `operator`, and `patient` roles. Apply both guards to private API routes (`requireAuth` before `requireRoles`). Operator dashboard access additionally requires `operatorStatus: "verified"`, a verified doctor profile, and a trusted `doctors.operatorId` link to that user's ObjectId. To link an existing verified operator to a doctor profile in Atlas, use the actual IDs after independently verifying both records:
+
+```js
+db.doctors.updateOne(
+  { _id: ObjectId("<doctor-id>"), operatorId: { $exists: false } },
+  { $set: { operatorId: ObjectId("<verified-operator-user-id>"), clinicAffiliation: "<clinic-name>" } }
+)
+```
+
+Never accept the doctor or operator ID from operator-controlled request data; the API resolves the linked profile from the authenticated account. The unique sparse `operatorId` index enforces one linked operator per doctor profile and one profile per operator. Admin accounts must be assigned through trusted database access, not public registration; to promote an existing trusted account in MongoDB, run `db.users.updateOne({ email: "admin@example.com" }, { $set: { role: "admin" } })` with its real email. Keep Atlas access restricted and do not expose admin role selection to clients.
 
 For production, use HTTPS and a strong random `JWT_SECRET` (at least 32 bytes). If the frontend and API are on separate hosts, configure `CLIENT_URL` as the exact frontend origin and the OAuth callback as the exact backend URL in Google Cloud Console. The API enables credentialed CORS only for that origin.
 
@@ -104,7 +122,7 @@ Example:
 http://localhost:5001/api/v1/doctors?department=Cardiology&location=Dhaka&minFee=500&maxFee=1500&page=1&limit=10&sortBy=rating&sortOrder=desc
 ```
 
-The doctor, appointment, support-ticket, and authentication data layers are organized as model → service → controller → route. Availability is stored in `availability_slots`; a conditional MongoDB update reserves a slot for a single patient while payment is pending. Stripe webhook events are signature-verified before appointment state changes. `CLIENT_URL` accepts a comma-separated allowlist of exact frontend origins; its first origin is where Google sign-in redirects after callback. Cross-origin API requests allow credentials only for configured origins.
+The doctor, appointment, support-ticket, authentication, and operator data layers are organized as model → service → controller → route. Availability is stored in `availability_slots`; a conditional MongoDB update reserves a slot for a single patient while online payment is pending. New managed slots store fee and mode, reject overlapping times, and use unique minute-occupancy keys to protect against concurrent overlapping creation. Legacy slots without a mode continue to use online checkout and the doctor's listed fee. In-person bookings are marked unpaid until the linked operator records payment received at the clinic; there is no integrated in-person payment processor. Patient ratings are limited to one 1-5 score after a consultation is completed; free-text health history, symptom logs, prescriptions, and consultation-note attachments are not implemented. Stripe webhook events are signature-verified before appointment state changes. `CLIENT_URL` accepts a comma-separated allowlist of exact frontend origins; its first origin is where Google sign-in redirects after callback. Cross-origin API requests allow credentials only for configured origins.
 
 ## Commands
 
@@ -117,10 +135,10 @@ npm run build
 
 ## Next phases
 
-1. Add real operator onboarding, provider-to-account linking, and admin verification workflows.
-2. Apply role middleware to operator-managed availability and admin-verification APIs.
-3. Configure an eligible Stripe account and webhook before enabling paid checkout.
+1. Add operator onboarding and trusted admin UI for verifying operators and linking doctor profiles.
+2. Design a consent-based patient medical-history/symptom model, prescriptions, and consultation-note attachments before enabling clinical-record access.
+3. Configure an eligible Stripe account and webhook before enabling online paid checkout.
 4. Configure SMTP and ImgBB production credentials and verify email/image delivery.
-5. Build operator/admin dashboards, prescriptions, and analytics.
+5. Build the admin dashboard and administrative verification workflows.
 6. Replace all fictional demo metrics, testimonials, providers, and availability with verified data.
 7. Add API tests and deploy the client/server with production environment settings.

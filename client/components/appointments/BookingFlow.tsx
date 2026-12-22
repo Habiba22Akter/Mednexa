@@ -25,6 +25,9 @@ interface AvailabilitySlot {
   startsAt: string;
   endsAt: string;
   isDemo: boolean;
+  consultationFee: number | null;
+  currency: string;
+  mode: "online" | "in_person";
 }
 
 interface BookingUser {
@@ -39,7 +42,8 @@ interface PageData {
 }
 
 interface CheckoutResponse {
-  checkoutUrl: string;
+  checkoutUrl?: string;
+  paymentRequired: boolean;
 }
 
 function formatDhakaTime(value: string) {
@@ -124,7 +128,11 @@ export default function BookingFlow() {
         credentials: "include",
         body: JSON.stringify({ slotId: selectedSlot }),
       });
-      window.location.assign(response.checkoutUrl);
+      if (response.paymentRequired && response.checkoutUrl) {
+        window.location.assign(response.checkoutUrl);
+        return;
+      }
+      router.push("/dashboard/patient");
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Could not start checkout.");
       setSubmitting(false);
@@ -143,6 +151,9 @@ export default function BookingFlow() {
   if (!pageData) return null;
 
   const { doctor, slots, checkoutEnabled, user } = pageData;
+  const chosenSlot = slots.find((slot) => slot.id === selectedSlot);
+  const canBookSelectedSlot =
+    chosenSlot?.mode === "in_person" || checkoutEnabled;
   return (
     <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
       <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -189,7 +200,7 @@ export default function BookingFlow() {
       <form onSubmit={startCheckout} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="flex items-center gap-2 text-xl font-bold text-slate-950">
           <CalendarClock aria-hidden="true" className="text-teal-700" size={22} />
-          Choose a 30-minute slot
+          Choose an available time
         </h2>
         <p className="mt-2 text-sm text-slate-600">Times are shown in Asia/Dhaka.</p>
         {paymentCancelled && (
@@ -216,6 +227,14 @@ export default function BookingFlow() {
                 />
                 <span className="text-sm font-medium text-slate-800">
                   {formatDhakaTime(slot.startsAt)}
+                  <span className="mt-1 block text-xs font-normal text-slate-600">
+                    {slot.mode === "in_person" ? "In-person · pay at clinic" : "Online · pay securely"}
+                    {" · "}
+                    {new Intl.NumberFormat("en-BD", {
+                      style: "currency",
+                      currency: slot.currency.toUpperCase(),
+                    }).format((slot.consultationFee ?? doctor.consultationFee))}
+                  </span>
                   {slot.isDemo && <span className="ml-2 text-xs font-normal text-slate-500">Demo availability</span>}
                 </span>
               </label>
@@ -227,10 +246,10 @@ export default function BookingFlow() {
             Sign in with a patient account to book an appointment.
           </p>
         )}
-        {!checkoutEnabled && (
+        {chosenSlot?.mode === "online" && !checkoutEnabled && (
           <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
-            Stripe checkout is disabled until an eligible Stripe account, supported currency,
-            API keys, and webhook are configured.
+            Online payment is unavailable until an eligible Stripe account, supported currency,
+            API keys, and webhook are configured. Choose an in-person slot to pay at the clinic.
           </p>
         )}
         {errorMessage && <p role="alert" className="mt-4 text-sm text-red-700">{errorMessage}</p>}
@@ -239,11 +258,15 @@ export default function BookingFlow() {
           disabled={
             slots.length === 0 ||
             submitting ||
-            (Boolean(user) && (!checkoutEnabled || user?.role !== "patient"))
+            (Boolean(user) && (!canBookSelectedSlot || user?.role !== "patient"))
           }
           className="mt-5 w-full rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {submitting ? "Opening secure checkout…" : user ? "Book and pay" : "Sign in to continue"}
+          {submitting
+            ? chosenSlot?.mode === "in_person" ? "Booking appointment…" : "Opening secure checkout…"
+            : user
+              ? chosenSlot?.mode === "in_person" ? "Book and pay at clinic" : "Book and pay online"
+              : "Sign in to continue"}
         </button>
         <Link href="/contact" className="mt-4 block text-center text-sm font-semibold text-teal-700 hover:text-teal-800">
           Need help? Contact support

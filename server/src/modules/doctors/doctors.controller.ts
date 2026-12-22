@@ -5,7 +5,12 @@ import type { Doctor } from "./doctors.model.ts";
 import { DoctorSearchValidationError, searchDoctors } from "./doctors.service.ts";
 
 function toPublicDoctor(doctor: WithId<Doctor>) {
-  const { _id, demoKey: _demoKey, ...publicFields } = doctor;
+  const {
+    _id,
+    demoKey: _demoKey,
+    operatorId: _operatorId,
+    ...publicFields
+  } = doctor;
   return { ...publicFields, id: _id.toHexString() };
 }
 
