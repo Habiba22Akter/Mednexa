@@ -42,6 +42,7 @@ export interface Appointment {
   paidBy?: ObjectId;
   mode?: SlotMode;
   stripeSessionId?: string;
+  stripePaymentIntentId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -255,6 +256,23 @@ export async function setAppointmentStatus(
   return getDatabase().collection<Appointment>("appointments").updateOne(
     { _id: appointmentId, status: { $in: allowedCurrentStatuses } },
     { $set: { status, updatedAt: new Date() } },
+  );
+}
+
+export async function markStripeAppointmentPaid(
+  appointmentId: ObjectId,
+  paymentIntentId: string | undefined,
+) {
+  return getDatabase().collection<Appointment>("appointments").updateOne(
+    { _id: appointmentId, status: "pending_payment" },
+    {
+      $set: {
+        status: "confirmed",
+        paidAt: new Date(),
+        updatedAt: new Date(),
+        ...(paymentIntentId ? { stripePaymentIntentId: paymentIntentId } : {}),
+      },
+    },
   );
 }
 

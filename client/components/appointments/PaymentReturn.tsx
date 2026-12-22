@@ -14,10 +14,10 @@ const statusText: Record<Exclude<PaymentState, "checking" | "error">, string> = 
   payment_failed: "Payment could not be completed. The appointment was not confirmed.",
 };
 
-export default function PaymentReturn() {
+export default function PaymentReturn({ result = "success" }: { result?: "success" | "fail" | "cancel" }) {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id") ?? "";
-  const [status, setStatus] = useState<PaymentState>("checking");
+  const [status, setStatus] = useState<PaymentState>(result === "cancel" ? "cancelled" : result === "fail" ? "payment_failed" : "checking");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -26,6 +26,7 @@ export default function PaymentReturn() {
     let attempt = 0;
 
     async function checkStatus() {
+      if (result !== "success") return;
       if (!sessionId) {
         setStatus("error");
         setError("Stripe did not return a payment session ID.");
@@ -55,7 +56,7 @@ export default function PaymentReturn() {
       active = false;
       if (timer) clearTimeout(timer);
     };
-  }, [sessionId]);
+  }, [sessionId, result]);
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">

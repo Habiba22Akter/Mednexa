@@ -357,7 +357,9 @@ export async function getAdminPaymentAudit(query: Record<string, unknown>) {
         status: appointment.status,
         amount: appointment.amount,
         currency: appointment.currency.toUpperCase(),
-        paymentReference: clinicPayment ? null : appointment.stripeSessionId ?? null,
+        paymentReference: clinicPayment
+          ? null
+          : appointment.stripePaymentIntentId ?? appointment.stripeSessionId ?? null,
         createdAt: appointment.createdAt.toISOString(),
         paidAt: paid
           ? appointment.paidAt?.toISOString() ?? appointment.updatedAt.toISOString()

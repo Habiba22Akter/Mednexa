@@ -51,7 +51,7 @@ Optional integrations:
 
 - Set `IMGBB_API_KEY` in the server environment for authenticated profile-image uploads. Image files are sent from the API to ImgBB; the key is never exposed to the browser.
 - Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SUPPORT_EMAIL` to deliver contact-ticket notifications. For Gmail, use `smtp.gmail.com`, port `465`, secure `true`, and a Google App Password (not the normal account password). Tickets are saved in MongoDB even when email is unconfigured; the client reports that notification was not sent.
-- Stripe Checkout is deliberately disabled by default. The official Stripe supported-country list does not currently include Bangladesh; do not misstate the business country. Enable checkout only for a legitimately eligible Stripe account, supported currency, and configured webhook. Set `STRIPE_CHECKOUT_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_CURRENCY` only after that setup is complete.
+- Stripe Checkout is deliberately disabled by default. Stripe's current supported-country list does not include Bangladesh; enable checkout only for an account legitimately registered in a supported country, its supported settlement currency, and a configured webhook. For sandbox testing, add Stripe test-mode `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the server `.env`, set `STRIPE_CURRENCY` to the test account's supported currency, then set `STRIPE_CHECKOUT_ENABLED=true`. Use the Stripe CLI to forward `checkout.session.completed`, `checkout.session.expired`, and `checkout.session.async_payment_failed` to `http://localhost:5001/api/v1/payments/webhook`; set the CLI-provided signing secret as `STRIPE_WEBHOOK_SECRET`. Never put these values in the client environment. Production needs live keys and a production webhook signing secret.
 
 To add fictional demo doctors and 30-minute availability slots to a development database, set `ALLOW_DEMO_SEED=true` in `server/.env` and run `npm run seed:demo`. The script refuses to run in production, is repeatable, and labels sample records as demo data.
 
@@ -89,7 +89,7 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `POST /api/v1/appointments/mine/:appointmentId/cancel` cancels a patient's pending appointment after verifying/expiring its Stripe session and releasing the held slot.
 - `GET /api/v1/appointments/mine/:appointmentId/receipt` downloads an in-person receipt or redirects the owning patient to a Stripe-issued receipt.
 - `GET /api/v1/appointments/payment/:sessionId` returns the signed-in patient's payment state.
-- `POST /api/v1/payments/webhook` verifies Stripe signatures and confirms or releases appointment slots.
+- `POST /api/v1/payments/webhook` verifies Stripe signatures, saves Stripe PaymentIntent IDs and paid timestamps, and confirms or releases appointment slots. Checkout returns to `/appointments/payment/success`; cancellation returns to `/appointments/payment/cancel`. `/appointments/payment/fail` displays a failed-payment result for failed or delayed payment flows.
 - `GET /api/v1/operators/me` returns the verified operator's securely linked specialist profile.
 - `GET /api/v1/operators/me/slots` lists the linked specialist's schedule.
 - `POST /api/v1/operators/me/slots`, `PATCH /api/v1/operators/me/slots/:slotId`, and `DELETE /api/v1/operators/me/slots/:slotId` manage future availability; overlapping time ranges are rejected.

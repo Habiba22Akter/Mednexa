@@ -14,6 +14,7 @@ import {
   findAppointmentByStripeSessionForPatient,
   findAvailabilitySlot,
   listPatientAppointments,
+  markStripeAppointmentPaid,
   markAvailabilitySlotBookedWithoutPayment,
   releaseAppointmentSlot,
   releaseCancelledAppointmentSlot,
@@ -115,7 +116,10 @@ async function releaseExpiredHoldSafely(slotId: ObjectId, slotStatus: string, ho
   }
 
   if (session.status === "complete" && session.payment_status === "paid") {
-    const result = await setAppointmentStatus(appointment._id, "confirmed");
+    const result = await markStripeAppointmentPaid(
+      appointment._id,
+      typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
+    );
     if (result.modifiedCount === 1) {
       await updateSlotAfterPayment(slotId, appointment._id);
     }
@@ -223,8 +227,8 @@ export async function createAppointmentCheckout(
           quantity: 1,
         },
       ],
-      success_url: `${clientUrl}/appointments/payment?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${clientUrl}/appointments/book?doctorId=${doctor._id.toHexString()}&payment=cancelled`,
+      success_url: `${clientUrl}/appointments/payment/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${clientUrl}/appointments/payment/cancel?doctorId=${doctor._id.toHexString()}`,
       expires_at: Math.floor(holdExpiresAt.getTime() / 1000),
       metadata: {
         appointmentId: appointment._id.toHexString(),
@@ -564,7 +568,10 @@ export async function processStripeWebhook(event: Stripe.Event) {
     (event.type === "checkout.session.completed" && session.payment_status === "paid") ||
     event.type === "checkout.session.async_payment_succeeded"
   ) {
-    const result = await setAppointmentStatus(appointment._id, "confirmed");
+    const result = await markStripeAppointmentPaid(
+      appointment._id,
+      typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
+    );
     if (result.modifiedCount === 1) {
       await updateSlotAfterPayment(appointment.slotId, appointment._id);
     }
