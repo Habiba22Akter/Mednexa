@@ -40,6 +40,8 @@ interface Analytics {
   revenue: Array<{ currency: string; amount: number; count: number }>;
   feedbackAverage: number | null;
   feedbackCount: number;
+  monthlyAppointments: Array<{ doctorId: string; year: number; month: number; appointments: number }>;
+  perDoctor: Array<{ doctorId: string; appointmentCount: number; totalRevenue: number; averageRating: number | null; ratingCount: number }>;
 }
 
 interface DataResponse<T> {
@@ -362,6 +364,20 @@ export default function OperatorDashboard() {
               <p className="mt-2 text-xl font-bold text-slate-950">No payments yet</p>
             )}
           </div>
+        </div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="monthly-volume-heading">
+            <h3 id="monthly-volume-heading" className="font-bold text-slate-900">Monthly appointment volume</h3>
+            {analytics.monthlyAppointments.length ? <div className="mt-4 space-y-3">{analytics.monthlyAppointments.map((item) => {
+              const max = Math.max(...analytics.monthlyAppointments.map((row) => row.appointments), 1);
+              const month = new Intl.DateTimeFormat("en", { month: "short" }).format(new Date(item.year, item.month - 1, 1));
+              return <div key={`${item.doctorId}-${item.year}-${item.month}`} className="grid grid-cols-[5rem_1fr_2rem] items-center gap-3 text-sm"><span className="text-slate-600">{month} {item.year}</span><div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-teal-600" style={{ width: `${Math.max((item.appointments / max) * 100, 4)}%` }} /></div><strong className="text-right text-slate-900">{item.appointments}</strong></div>;
+            })}</div> : <p className="mt-3 text-sm text-slate-600">No appointment records yet.</p>}
+          </section>
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="doctor-breakdown-heading">
+            <h3 id="doctor-breakdown-heading" className="font-bold text-slate-900">Per-specialist analytics</h3>
+            {analytics.perDoctor.length ? <div className="mt-4 space-y-3">{analytics.perDoctor.map((item) => <div key={item.doctorId} className="rounded-xl bg-slate-50 p-4"><p className="font-semibold text-slate-900">{profile.doctorName}</p><p className="mt-2 text-sm text-slate-700">{item.appointmentCount} appointments · {formatMoney(item.totalRevenue, analytics.revenue[0]?.currency ?? profile.currency)} revenue</p><p className="mt-1 text-sm text-slate-600">Average rating: {item.averageRating === null ? "No ratings" : `${item.averageRating.toFixed(1)} / 5`} ({item.ratingCount} ratings)</p></div>)}</div> : <p className="mt-3 text-sm text-slate-600">No specialist analytics yet.</p>}
+          </section>
         </div>
       </section>
 

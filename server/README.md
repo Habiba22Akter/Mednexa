@@ -89,7 +89,7 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `POST /api/v1/auth/logout` clears the session cookie.
 - `POST /api/v1/support/tickets` validates and stores a support ticket, then attempts SMTP notification.
 - `GET /api/v1/payments/status` reports whether Stripe checkout is enabled.
-- `POST /api/v1/appointments` creates a patient-only reservation, using Stripe Checkout for online slots and pay-at-clinic status for in-person slots; it may include appointment-specific patient medical history and symptoms (up to 5,000 characters each), visible only to the linked operator queue.
+- `POST /api/v1/appointments` creates a patient-only reservation, using Stripe Checkout for online slots and pay-at-clinic status for in-person slots; it rejects confirmed time collisions and uses an atomic slot hold to prevent concurrent double bookings. It may include appointment-specific patient medical history and symptoms (up to 5,000 characters each), visible only to the linked operator queue.
 - `GET /api/v1/appointments/mine` lists the signed-in patient's appointments.
 - `PATCH /api/v1/appointments/mine/:appointmentId/feedback` records a one-time 1-5 rating after a consultation is completed.
 - `POST /api/v1/appointments/mine/:appointmentId/cancel` cancels a patient's pending appointment after verifying/expiring its Stripe session and releasing the held slot.
@@ -105,6 +105,7 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `PATCH /api/v1/operators/me/appointments/:appointmentId/clinical-record` saves prescription text and consultation notes for an appointment owned by the operator's linked specialist profile, after the consultation starts.
 - `PATCH /api/v1/operators/me/appointments/:appointmentId/payment` records an in-person payment received at the clinic.
 - `GET /api/v1/operators/me/analytics` returns appointment, paid revenue by currency, and submitted patient-rating aggregates.
+- `GET /api/v1/analytics/operator` returns operator-scoped MongoDB aggregation results: total revenue by currency, monthly appointment volume, and per-doctor appointment counts and average patient ratings.
 - `GET /api/v1/admin/overview` returns global account/doctor/appointment counts, appointment/payment status totals, paid revenue by currency, and top specialties.
 - `GET /api/v1/admin/doctors?status=pending|approved|all` lists doctor directory records for review.
 - `PATCH /api/v1/admin/doctors/:doctorId` approves/unverifies a listing or suspends/reactivates its public listing.

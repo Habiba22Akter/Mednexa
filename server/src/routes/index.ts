@@ -9,6 +9,7 @@ import { trainRouter } from "../modules/train/train.route.ts";
 import { operatorRouter } from "../modules/operator/operator.route.ts";
 import { adminRouter } from "../modules/admin/admin.route.ts";
 import { assistantRouter } from "../modules/assistant/assistant.route.ts";
+import { analyticsRouter } from "../modules/analytics/analytics.route.ts";
 
 const router = Router();
 
@@ -27,6 +28,7 @@ router.use("/payments", paymentRouter);
 router.use("/operators", operatorRouter);
 router.use("/admin", adminRouter);
 router.use("/assistant", assistantRouter);
+router.use("/analytics", analyticsRouter);
 
 router.use('/trains', trainRouter);
 

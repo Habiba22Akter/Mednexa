@@ -68,6 +68,7 @@ async function ensureIndexes() {
       database.collection<Appointment>("appointments").createIndex(
         { patientId: 1, createdAt: -1 },
       ),
+      database.collection<Appointment>("appointments").createIndex({ doctorId: 1, status: 1, slotId: 1 }),
       database.collection<Appointment>("appointments").createIndex(
         { stripeSessionId: 1 },
         { unique: true, sparse: true },
@@ -194,6 +195,19 @@ export async function reserveAvailabilitySlot(
     },
     { returnDocument: "after" },
   );
+}
+
+export async function hasConfirmedDoctorSlotCollision(doctorId: ObjectId, startsAt: Date, endsAt: Date) {
+  await ensureIndexes();
+  const [collision] = await getDatabase().collection<Appointment>("appointments").aggregate([
+    { $match: { doctorId, status: "confirmed" } },
+    { $lookup: { from: "availability_slots", localField: "slotId", foreignField: "_id", as: "slot" } },
+    { $unwind: "$slot" },
+    { $match: { "slot.startsAt": { $lt: endsAt }, "slot.endsAt": { $gt: startsAt } } },
+    { $limit: 1 },
+    { $project: { _id: 1 } },
+  ]).toArray();
+  return Boolean(collision);
 }
 
 export async function createAppointment(
@@ -442,6 +456,8 @@ export async function getDoctorAppointmentAnalytics(doctorIds: ObjectId[]) {
       overview: Array<{ totalAppointments: number; paidAppointments: number }>;
       revenue: Array<{ _id: string; amount: number; count: number }>;
       feedback: Array<{ average: number; count: number }>;
+      monthly: Array<{ _id: { doctorId: ObjectId; year: number; month: number }; appointments: number }>;
+      perDoctor: Array<{ doctorId: string; appointmentCount: number; totalRevenue: number; averageRating: number | null; ratingCount: number }>;
     }>([
       {
         $match: {
@@ -486,6 +502,21 @@ export async function getDoctorAppointmentAnalytics(doctorIds: ObjectId[]) {
             },
             { $project: { _id: 0, average: 1, count: 1 } },
           ],
+          monthly: [
+            { $group: { _id: { doctorId: "$doctorId", year: { $year: "$createdAt" }, month: { $month: "$createdAt" } }, appointments: { $sum: 1 } } },
+            { $project: { _id: 1, appointments: 1 } },
+            { $sort: { "_id.year": 1, "_id.month": 1 } },
+          ],
+          perDoctor: [
+            { $group: {
+              _id: "$doctorId",
+              appointmentCount: { $sum: 1 },
+              totalRevenue: { $sum: { $cond: [{ $in: ["$status", ["confirmed", "in_person_paid"]] }, "$amount", 0] } },
+              averageRating: { $avg: "$feedbackRating" },
+              ratingCount: { $sum: { $cond: [{ $isNumber: "$feedbackRating" }, 1, 0] } },
+            } },
+            { $project: { _id: 0, doctorId: { $toString: "$_id" }, appointmentCount: 1, totalRevenue: 1, averageRating: 1, ratingCount: 1 } },
+          ],
         },
       },
     ])
@@ -501,6 +532,13 @@ export async function getDoctorAppointmentAnalytics(doctorIds: ObjectId[]) {
     })),
     feedbackAverage: result?.feedback[0]?.average ?? null,
     feedbackCount: result?.feedback[0]?.count ?? 0,
+    monthlyAppointments: (result?.monthly ?? []).map((entry) => ({
+      doctorId: entry._id.doctorId.toHexString(), year: entry._id.year, month: entry._id.month, appointments: entry.appointments,
+    })),
+    perDoctor: (result?.perDoctor ?? []).map((entry) => ({
+      doctorId: entry.doctorId, appointmentCount: entry.appointmentCount, totalRevenue: entry.totalRevenue,
+      averageRating: entry.averageRating, ratingCount: entry.ratingCount,
+    })),
   };
 }
 

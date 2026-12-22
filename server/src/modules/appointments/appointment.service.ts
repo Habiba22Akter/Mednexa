@@ -13,6 +13,7 @@ import {
   findAppointmentByStripeSession,
   findAppointmentByStripeSessionForPatient,
   findAvailabilitySlot,
+  hasConfirmedDoctorSlotCollision,
   listPatientAppointments,
   markStripeAppointmentPaid,
   markAvailabilitySlotBookedWithoutPayment,
@@ -159,6 +160,9 @@ export async function createAppointmentCheckout(
   const doctor = await findDoctorById(slot.doctorId.toHexString());
   if (!doctor || doctor.isVerified !== true || doctor.isSuspended === true) {
     throw new AuthRequestError("This specialist is not available for booking.", 404);
+  }
+  if (await hasConfirmedDoctorSlotCollision(doctor._id, slot.startsAt, slot.endsAt)) {
+    throw new AuthRequestError("This specialist already has a confirmed appointment during that time.", 409);
   }
   const mode = slot.mode ?? "online";
   if (mode !== "online" && mode !== "in_person") {
