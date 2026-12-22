@@ -8,6 +8,7 @@ import {
   createAppointment,
   findAppointmentBySlotId,
   findAppointmentById,
+  findAppointmentByIdForPatient,
   findAppointmentByStripeSession,
   findAppointmentByStripeSessionForPatient,
   findAvailabilitySlot,
@@ -261,6 +262,142 @@ export async function getMyAppointments(patientIdValue: string) {
       createdAt: appointment.createdAt.toISOString(),
     };
   }));
+}
+
+export async function cancelMyAppointment(appointmentIdValue: string, patientIdValue: string) {
+  if (!ObjectId.isValid(appointmentIdValue)) {
+    throw new AuthRequestError("A valid appointment ID is required.", 400);
+  }
+  if (!ObjectId.isValid(patientIdValue)) {
+    throw new AuthRequestError("A valid patient session is required.", 401);
+  }
+
+  const appointmentId = new ObjectId(appointmentIdValue);
+  const patientId = new ObjectId(patientIdValue);
+  const appointment = await findAppointmentByIdForPatient(appointmentId, patientId);
+  if (!appointment) throw new AuthRequestError("Appointment was not found.", 404);
+  if (appointment.status === "cancelled") {
+    await releaseSlotAfterPaymentExpiry(appointment.slotId, appointment._id);
+    return { id: appointment._id.toHexString(), status: appointment.status };
+  }
+  if (appointment.status !== "pending_payment") {
+    throw new AuthRequestError("Only pending appointments can be cancelled.", 409);
+  }
+  if (!appointment.stripeSessionId) {
+    throw new AuthRequestError("The payment session is still being initialized. Try again shortly.", 409);
+  }
+
+  const stripe = getStripeClient(false);
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(appointment.stripeSessionId);
+  } catch (error) {
+    console.error("Could not verify the appointment payment session:", error instanceof Error ? error.name : "Unknown error.");
+    throw new PaymentProviderError("The payment session could not be verified. Please try again.");
+  }
+
+  if (session.status === "open") {
+    try {
+      session = await stripe.checkout.sessions.expire(appointment.stripeSessionId);
+    } catch (error) {
+      console.error("Could not expire the appointment payment session:", error instanceof Error ? error.name : "Unknown error.");
+      try {
+        session = await stripe.checkout.sessions.retrieve(appointment.stripeSessionId);
+      } catch (verificationError) {
+        console.error("Could not recheck the appointment payment session:", verificationError instanceof Error ? verificationError.name : "Unknown error.");
+        throw new PaymentProviderError("The payment session could not be verified. Please try again.");
+      }
+    }
+  }
+
+  if (session.status === "complete" && session.payment_status === "paid") {
+    const result = await setAppointmentStatus(appointmentId, "confirmed");
+    if (result.modifiedCount === 1) {
+      await updateSlotAfterPayment(appointment.slotId, appointmentId);
+    }
+    throw new AuthRequestError("This appointment has already been paid and cannot be cancelled.", 409);
+  }
+  if (session.status !== "expired") {
+    throw new AuthRequestError("The payment session is still being verified. Try again shortly.", 409);
+  }
+
+  const result = await setAppointmentStatus(appointmentId, "cancelled");
+  if (result.modifiedCount !== 1) {
+    const latestAppointment = await findAppointmentByIdForPatient(appointmentId, patientId);
+    if (latestAppointment?.status === "confirmed") {
+      await updateSlotAfterPayment(appointment.slotId, appointmentId);
+      throw new AuthRequestError("This appointment has already been paid and cannot be cancelled.", 409);
+    }
+    if (latestAppointment?.status !== "cancelled") {
+      throw new AuthRequestError("The appointment could not be cancelled. Refresh and try again.", 409);
+    }
+  }
+
+  await releaseSlotAfterPaymentExpiry(appointment.slotId, appointmentId);
+  return { id: appointment._id.toHexString(), status: "cancelled" as const };
+}
+
+export async function getPaymentReceiptUrl(appointmentIdValue: string, patientIdValue: string) {
+  if (!ObjectId.isValid(appointmentIdValue)) {
+    throw new AuthRequestError("A valid appointment ID is required.", 400);
+  }
+  if (!ObjectId.isValid(patientIdValue)) {
+    throw new AuthRequestError("A valid patient session is required.", 401);
+  }
+
+  const appointment = await findAppointmentByIdForPatient(
+    new ObjectId(appointmentIdValue),
+    new ObjectId(patientIdValue),
+  );
+  if (!appointment) throw new AuthRequestError("Appointment was not found.", 404);
+  if (appointment.status !== "confirmed" || !appointment.stripeSessionId) {
+    throw new AuthRequestError("A receipt is not available for this appointment.", 404);
+  }
+
+  const stripe = getStripeClient(false);
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(appointment.stripeSessionId);
+  } catch (error) {
+    console.error("Could not retrieve the appointment payment receipt:", error instanceof Error ? error.name : "Unknown error.");
+    throw new PaymentProviderError("The payment receipt could not be retrieved. Please try again.");
+  }
+  if (session.status !== "complete" || session.payment_status !== "paid") {
+    throw new AuthRequestError("A receipt is not available for this appointment.", 404);
+  }
+
+  const paymentIntentId =
+    typeof session.payment_intent === "string"
+      ? session.payment_intent
+      : session.payment_intent?.id;
+  if (!paymentIntentId) throw new AuthRequestError("A receipt is not available for this appointment.", 404);
+
+  let paymentIntent: Stripe.PaymentIntent;
+  try {
+    paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
+      expand: ["latest_charge"],
+    });
+  } catch (error) {
+    console.error("Could not retrieve the appointment payment charge:", error instanceof Error ? error.name : "Unknown error.");
+    throw new PaymentProviderError("The payment receipt could not be retrieved. Please try again.");
+  }
+
+  let charge: Stripe.Charge | null;
+  if (typeof paymentIntent.latest_charge === "string") {
+    try {
+      charge = await stripe.charges.retrieve(paymentIntent.latest_charge);
+    } catch (error) {
+      console.error("Could not retrieve the appointment receipt charge:", error instanceof Error ? error.name : "Unknown error.");
+      throw new PaymentProviderError("The payment receipt could not be retrieved. Please try again.");
+    }
+  } else {
+    charge = paymentIntent.latest_charge;
+  }
+
+  if (!charge?.receipt_url) {
+    throw new AuthRequestError("A receipt is not available for this appointment yet.", 404);
+  }
+  return charge.receipt_url;
 }
 
 export async function getPaymentReturnStatus(sessionId: string, patientIdValue: string) {

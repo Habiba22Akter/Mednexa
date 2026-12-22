@@ -1,6 +1,6 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa healthcare-discovery demo. A shared sticky navbar and footer appear on every route. The home page includes an animated specialist/city search, MongoDB-backed top-rated verified specialists, six interactive department cards, a four-step workflow, and clearly labeled fictional metrics and feedback. The doctors catalogue supports specialty, city, and price filters, with booking links for verified profiles. About and Contact pages avoid claiming real provider partnerships or emergency services; contact submissions are saved as support tickets. Authenticated users can manage profile details and upload an avatar through the server-side ImgBB integration. Patient booking supports 30-minute availability slots and Stripe Checkout code, but checkout is disabled until an eligible Stripe account and webhook are configured. Demo doctors and appointment availability can be seeded locally.
+The client is a Next.js App Router application for the Mednexa healthcare-discovery demo. A shared sticky navbar and footer appear on every route. The home page includes an animated specialist/city search, MongoDB-backed top-rated verified specialists, six interactive department cards, a four-step workflow, and clearly labeled fictional metrics and feedback. The doctors catalogue supports specialty, city, and price filters, with booking links for verified profiles. About and Contact pages avoid claiming real provider partnerships or emergency services; contact submissions are saved as support tickets. Authenticated users can manage profile details and upload an avatar through the server-side ImgBB integration. The patient dashboard shows upcoming/completed appointments and confirmed payments, supports cancelling pending checkout sessions, and links to Stripe-issued receipts. Patient booking supports 30-minute availability slots and Stripe Checkout code, but checkout is disabled until an eligible Stripe account and webhook are configured. Demo doctors and appointment availability can be seeded locally.
 
 The navbar shows Login/Register when signed out and the user's avatar, name, role, and verification badge when signed in. Registration offers User (Patient) or Doctor / Operator; Admin is not a public role choice. Login and registration support email/password and Google OAuth through the server; session JWTs are stored in HttpOnly cookies. Passwords must be at least 6 characters and include an uppercase and lowercase letter. Toast notifications include a close button.
 
@@ -40,11 +40,12 @@ Read [the server README](../server/README.md) for backend setup, MongoDB configu
 - `/about` — Platform mission/vision and explicit demo disclosures; no real team or partner claims.
 - `/contact` — Ticket form, MongoDB storage, configured SMTP notification, demo map, and emergency-care notice.
 - `/profile` — Authenticated name, phone, bio, and ImgBB avatar management.
+- `/dashboard/patient` — Authenticated patient appointments, cancellation of pending bookings, payment history, and Stripe receipts.
 - `/appointments`, `/appointments/book`, `/appointments/payment` — Patient appointment list, slot booking, and payment status.
 - `/ai-health-assistant` — Assistant information and safety notice; AI responses are not implemented yet.
 - `/login` and `/register` — Email/password sign-in and account creation, plus Google sign-in/account creation.
 
-Remaining phases: real operator onboarding and account-to-doctor linking; admin verification and availability management; configure eligible Stripe/SMTP/ImgBB accounts; replace fictional demo data with verified content; patient/operator/admin dashboards; prescriptions and analytics; AI integration; API tests and deployment verification.
+Remaining phases: real operator onboarding and account-to-doctor linking; admin verification and availability management; configure eligible Stripe/SMTP/ImgBB accounts; replace fictional demo data with verified content; operator/admin dashboards; prescriptions and analytics; AI integration; API tests and deployment verification.
 
 ## Validation
 

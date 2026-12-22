@@ -193,6 +193,14 @@ export async function findAppointmentById(id: string) {
   return getDatabase().collection<Appointment>("appointments").findOne({ _id: new ObjectId(id) });
 }
 
+export async function findAppointmentByIdForPatient(id: ObjectId, patientId: ObjectId) {
+  await ensureIndexes();
+  return getDatabase().collection<Appointment>("appointments").findOne({
+    _id: id,
+    patientId,
+  });
+}
+
 export async function listPatientAppointments(patientId: ObjectId) {
   await ensureIndexes();
   return getDatabase()

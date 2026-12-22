@@ -3,7 +3,9 @@ import { rateLimit } from "express-rate-limit";
 import { requireAuth, requireRoles } from "../../middleware/auth.middleware.ts";
 import { requireClientOrigin } from "../../middleware/client-origin.middleware.ts";
 import {
+  cancelAppointment,
   createAppointment,
+  getAppointmentReceipt,
   getAppointmentPaymentStatus,
   getAppointments,
 } from "./appointment.controller.ts";
@@ -19,6 +21,19 @@ const bookingRateLimit = rateLimit({
 });
 
 appointmentRouter.get("/mine", requireAuth, requireRoles("patient"), getAppointments);
+appointmentRouter.get(
+  "/mine/:appointmentId/receipt",
+  requireAuth,
+  requireRoles("patient"),
+  getAppointmentReceipt,
+);
+appointmentRouter.post(
+  "/mine/:appointmentId/cancel",
+  requireClientOrigin,
+  requireAuth,
+  requireRoles("patient"),
+  cancelAppointment,
+);
 appointmentRouter.get(
   "/payment/:sessionId",
   requireAuth,

@@ -200,18 +200,30 @@ export default function AuthActions() {
                 )}
               </div>
             </div>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => showFeatureComingSoon(dashboardLabel(user.role))}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
-            >
-              <LayoutDashboard aria-hidden="true" size={17} className="text-slate-500" />
-              <span className="flex-1">{dashboardLabel(user.role)}</span>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                Soon
-              </span>
-            </button>
+            {user.role === "patient" ? (
+              <Link
+                href="/dashboard/patient"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
+              >
+                <LayoutDashboard aria-hidden="true" size={17} className="text-slate-500" />
+                <span className="flex-1">{dashboardLabel(user.role)}</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => showFeatureComingSoon(dashboardLabel(user.role))}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
+              >
+                <LayoutDashboard aria-hidden="true" size={17} className="text-slate-500" />
+                <span className="flex-1">{dashboardLabel(user.role)}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                  Soon
+                </span>
+              </button>
+            )}
             {user.role === "patient" ? (
               <Link
                 href="/appointments"

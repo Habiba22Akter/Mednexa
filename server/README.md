@@ -85,6 +85,8 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `GET /api/v1/payments/status` reports whether Stripe checkout is enabled.
 - `POST /api/v1/appointments` creates a patient-only, collision-safe slot reservation and Stripe Checkout session when enabled.
 - `GET /api/v1/appointments/mine` lists the signed-in patient's appointments.
+- `POST /api/v1/appointments/mine/:appointmentId/cancel` cancels a patient's pending appointment after verifying/expiring its Stripe session and releasing the held slot.
+- `GET /api/v1/appointments/mine/:appointmentId/receipt` redirects the owning patient to the Stripe-issued receipt for a confirmed payment.
 - `GET /api/v1/appointments/payment/:sessionId` returns the signed-in patient's payment state.
 - `POST /api/v1/payments/webhook` verifies Stripe signatures and confirms or releases appointment slots.
 

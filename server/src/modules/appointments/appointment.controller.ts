@@ -4,8 +4,10 @@ import {
   type PublicAuthAccount,
 } from "../auth/auth.service.ts";
 import {
+  cancelMyAppointment,
   createAppointmentCheckout,
   getMyAppointments,
+  getPaymentReceiptUrl,
   getPaymentReturnStatus,
   isStripeCheckoutAvailable,
   processStripeWebhook,
@@ -53,6 +55,56 @@ export async function getAppointments(req: Request, res: Response) {
   if (!patient) return;
   const data = await getMyAppointments(patient.id);
   res.status(200).json({ success: true, data });
+}
+
+export async function cancelAppointment(req: Request, res: Response) {
+  const patient = getPatient(req, res);
+  if (!patient) return;
+  const appointmentId = req.params.appointmentId;
+  if (typeof appointmentId !== "string") {
+    res.status(400).json({ success: false, message: "A valid appointment ID is required." });
+    return;
+  }
+
+  try {
+    const data = await cancelMyAppointment(appointmentId, patient.id);
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    if (
+      error instanceof AuthRequestError ||
+      error instanceof PaymentConfigurationError ||
+      error instanceof PaymentProviderError
+    ) {
+      res.status(error.statusCode).json({ success: false, message: error.message });
+      return;
+    }
+    throw error;
+  }
+}
+
+export async function getAppointmentReceipt(req: Request, res: Response) {
+  const patient = getPatient(req, res);
+  if (!patient) return;
+  const appointmentId = req.params.appointmentId;
+  if (typeof appointmentId !== "string") {
+    res.status(400).json({ success: false, message: "A valid appointment ID is required." });
+    return;
+  }
+
+  try {
+    const receiptUrl = await getPaymentReceiptUrl(appointmentId, patient.id);
+    res.redirect(302, receiptUrl);
+  } catch (error) {
+    if (
+      error instanceof AuthRequestError ||
+      error instanceof PaymentConfigurationError ||
+      error instanceof PaymentProviderError
+    ) {
+      res.status(error.statusCode).json({ success: false, message: error.message });
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function getAppointmentPaymentStatus(req: Request, res: Response) {
