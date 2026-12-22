@@ -7,8 +7,6 @@ import {
   CreditCard,
   Search,
 } from "lucide-react";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
 
 export const metadata: Metadata = {
   title: "How It Works",
@@ -40,8 +38,7 @@ const steps = [
 
 export default function HowItWorksPage() {
   return (
-    <main className="min-h-screen bg-slate-50">
-      <SiteHeader />
+    <main className="bg-slate-50">
       <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8 md:py-16">
         <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-700">
           Your care journey
@@ -77,7 +74,6 @@ export default function HowItWorksPage() {
           Explore specialists <ArrowRight aria-hidden="true" size={17} />
         </Link>
       </section>
-      <SiteFooter />
     </main>
   );
 }

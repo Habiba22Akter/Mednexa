@@ -8,8 +8,6 @@ import {
   Stethoscope,
 } from "lucide-react";
 import BackendStatus from "@/components/common/BackendStatus";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
 
 const specialties = [
   { name: "Cardiology", detail: "Heart and cardiovascular care", icon: HeartPulse },
@@ -20,9 +18,7 @@ const specialties = [
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900">
-      <SiteHeader />
-
+    <main className="bg-slate-50 text-slate-900">
       <section className="relative overflow-hidden bg-gradient-to-br from-teal-50 via-white to-cyan-50">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 sm:px-8 md:grid-cols-[1.15fr_0.85fr] md:py-28">
           <div>
@@ -170,8 +166,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      <SiteFooter />
     </main>
   );
 }

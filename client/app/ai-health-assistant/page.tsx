@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Bot, ShieldCheck, Stethoscope } from "lucide-react";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
 
 export const metadata: Metadata = {
   title: "AI Health Assistant",
@@ -11,8 +9,7 @@ export const metadata: Metadata = {
 
 export default function AiHealthAssistantPage() {
   return (
-    <main className="min-h-screen bg-slate-50">
-      <SiteHeader />
+    <main className="bg-slate-50">
       <section className="mx-auto max-w-5xl px-5 py-12 sm:px-8 md:py-16">
         <div className="rounded-3xl border border-teal-100 bg-gradient-to-br from-teal-50 via-white to-cyan-50 p-7 sm:p-10 md:p-14">
           <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-700 text-white">
@@ -59,7 +56,6 @@ export default function AiHealthAssistantPage() {
           </Link>
         </div>
       </section>
-      <SiteFooter />
     </main>
   );
 }

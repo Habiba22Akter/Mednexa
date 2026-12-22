@@ -9,8 +9,6 @@ import {
   HeartPulse,
   Stethoscope,
 } from "lucide-react";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
 
 export const metadata: Metadata = {
   title: "Clinics & Departments",
@@ -52,8 +50,7 @@ const departments = [
 
 export default function ClinicsDepartmentsPage() {
   return (
-    <main className="min-h-screen bg-slate-50">
-      <SiteHeader />
+    <main className="bg-slate-50">
       <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8 md:py-16">
         <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-700">
           Explore care
@@ -86,7 +83,6 @@ export default function ClinicsDepartmentsPage() {
           ))}
         </div>
       </section>
-      <SiteFooter />
     </main>
   );
 }

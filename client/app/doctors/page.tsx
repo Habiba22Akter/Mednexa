@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import DoctorDirectory from "@/components/doctors/DoctorDirectory";
-import SiteFooter from "@/components/layout/SiteFooter";
-import SiteHeader from "@/components/layout/SiteHeader";
 
 export const metadata: Metadata = {
   title: "Find Specialists",
@@ -28,8 +26,7 @@ async function DoctorSearchSection({ searchParams }: DoctorsPageProps) {
 
 export default function DoctorsPage({ searchParams }: DoctorsPageProps) {
   return (
-    <main className="min-h-screen bg-slate-50">
-      <SiteHeader />
+    <main className="bg-slate-50">
       <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8 md:py-16">
         <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-700">
           Specialist directory
@@ -52,7 +49,6 @@ export default function DoctorsPage({ searchParams }: DoctorsPageProps) {
           </Suspense>
         </div>
       </section>
-      <SiteFooter />
     </main>
   );
 }
