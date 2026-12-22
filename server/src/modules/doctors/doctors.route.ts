@@ -1,6 +1,8 @@
 import { Router } from "express";
-import { getDoctors } from "./doctors.controller.ts";
+import { getDoctor, getDoctors, getFeaturedDoctors } from "./doctors.controller.ts";
 
 export const doctorsRouter = Router();
 
+doctorsRouter.get("/featured", getFeaturedDoctors);
+doctorsRouter.get("/:id", getDoctor);
 doctorsRouter.get("/", getDoctors);

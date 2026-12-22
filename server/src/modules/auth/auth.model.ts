@@ -1,7 +1,7 @@
 import { ObjectId, type WithId } from "mongodb";
 import { getDatabase } from "../../config/db.ts";
 
-export type AccountRole = "patient" | "operator";
+export type AccountRole = "admin" | "operator" | "patient";
 export type OperatorStatus = "pending" | "verified" | "rejected";
 
 export interface AuthAccount {
@@ -12,6 +12,8 @@ export interface AuthAccount {
   role: AccountRole;
   operatorStatus?: OperatorStatus;
   profileImageUrl?: string;
+  bio?: string;
+  phoneNumber?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -121,4 +123,28 @@ export async function findAuthAccountByEmail(email: string): Promise<WithId<Auth
 export async function findAuthAccountById(id: string): Promise<WithId<AuthAccount> | null> {
   if (!ObjectId.isValid(id)) return null;
   return getAccountsCollection().findOne({ _id: new ObjectId(id) });
+}
+
+export async function updateAuthAccountProfile(
+  id: string,
+  updates: Pick<AuthAccount, "name" | "bio" | "phoneNumber">,
+): Promise<WithId<AuthAccount> | null> {
+  if (!ObjectId.isValid(id)) return null;
+  return getAccountsCollection().findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $set: { ...updates, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+}
+
+export async function updateAuthAccountProfileImage(
+  id: string,
+  profileImageUrl: string,
+): Promise<WithId<AuthAccount> | null> {
+  if (!ObjectId.isValid(id)) return null;
+  return getAccountsCollection().findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $set: { profileImageUrl, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
 }

@@ -25,7 +25,12 @@ export default function LoginForm() {
         }),
       });
       toast.success("You are signed in.");
-      router.push("/");
+      const requestedPath = new URLSearchParams(window.location.search).get("redirect");
+      const destination =
+        requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
+          ? requestedPath
+          : "/";
+      router.push(destination);
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not sign in.");

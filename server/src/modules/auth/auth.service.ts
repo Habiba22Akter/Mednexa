@@ -7,6 +7,8 @@ import {
   createPasswordAccount,
   findAuthAccountByEmail,
   findAuthAccountById,
+  updateAuthAccountProfile,
+  updateAuthAccountProfileImage,
   upsertGoogleAccount,
   type AccountRole,
   type AuthAccount,
@@ -39,6 +41,8 @@ export interface PublicAuthAccount {
   role: AccountRole;
   operatorStatus?: "pending" | "verified" | "rejected";
   profileImageUrl?: string;
+  bio?: string;
+  phoneNumber?: string;
 }
 
 export function toPublicAuthAccount(account: WithId<AuthAccount>): PublicAuthAccount {
@@ -49,6 +53,8 @@ export function toPublicAuthAccount(account: WithId<AuthAccount>): PublicAuthAcc
     role: account.role,
     operatorStatus: account.operatorStatus,
     profileImageUrl: account.profileImageUrl,
+    bio: account.bio,
+    phoneNumber: account.phoneNumber,
   };
 }
 
@@ -250,6 +256,37 @@ export async function registerWithPassword(input: unknown): Promise<WithId<AuthA
     }
     throw error;
   }
+}
+
+export async function updateProfile(accountId: string, input: unknown): Promise<WithId<AuthAccount>> {
+  const body = readObject(input);
+  const name = readRequiredString(body.name, "Name", 100);
+  const bio = body.bio ?? "";
+  if (typeof bio !== "string" || bio.length > 500) {
+    throw new AuthRequestError("Bio must be at most 500 characters.", 400);
+  }
+
+  const phoneNumber = body.phoneNumber ?? "";
+  if (
+    typeof phoneNumber !== "string" ||
+    (phoneNumber !== "" && !/^\+?[0-9\s()-]{7,30}$/.test(phoneNumber))
+  ) {
+    throw new AuthRequestError("Enter a valid phone number.", 400);
+  }
+
+  const account = await updateAuthAccountProfile(accountId, {
+    name,
+    bio: bio.trim(),
+    phoneNumber: phoneNumber.trim(),
+  });
+  if (!account) throw new AuthRequestError("Account could not be found.", 404);
+  return account;
+}
+
+export async function saveProfileImage(accountId: string, profileImageUrl: string) {
+  const account = await updateAuthAccountProfileImage(accountId, profileImageUrl);
+  if (!account) throw new AuthRequestError("Account could not be found.", 404);
+  return account;
 }
 
 export async function loginWithPassword(input: unknown): Promise<WithId<AuthAccount>> {

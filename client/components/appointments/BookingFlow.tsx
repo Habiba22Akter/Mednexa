@@ -1,0 +1,254 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { BadgeCheck, CalendarClock, MapPin, Star } from "lucide-react";
+import { apiRequest } from "@/lib/api";
+
+interface Doctor {
+  id: string;
+  name: string;
+  department: string;
+  location: string;
+  consultationFee: number;
+  currency?: string;
+  rating?: number;
+  isVerified: boolean;
+  isDemo?: boolean;
+  profileImageUrl?: string;
+}
+
+interface AvailabilitySlot {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  isDemo: boolean;
+}
+
+interface BookingUser {
+  role: string;
+}
+
+interface PageData {
+  doctor: Doctor;
+  slots: AvailabilitySlot[];
+  checkoutEnabled: boolean;
+  user: BookingUser | null;
+}
+
+interface CheckoutResponse {
+  checkoutUrl: string;
+}
+
+function formatDhakaTime(value: string) {
+  return new Intl.DateTimeFormat("en-BD", {
+    timeZone: "Asia/Dhaka",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+export default function BookingFlow() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const doctorId = searchParams.get("doctorId") ?? "";
+  const paymentCancelled = searchParams.get("payment") === "cancelled";
+  const [pageData, setPageData] = useState<PageData | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    if (!doctorId) return () => { active = false; };
+
+    Promise.all([
+      apiRequest<{ data: Doctor }>(`/v1/doctors/${encodeURIComponent(doctorId)}`),
+      apiRequest<{ data: AvailabilitySlot[] }>(
+        `/v1/availability?doctorId=${encodeURIComponent(doctorId)}`,
+      ),
+      apiRequest<{ checkoutEnabled: boolean }>("/v1/payments/status"),
+      apiRequest<{ authenticated: boolean; user: BookingUser | null }>("/v1/auth/me", {
+        credentials: "include",
+      }),
+    ])
+      .then(([doctorResponse, availabilityResponse, paymentResponse, sessionResponse]) => {
+        if (!active) return;
+        const data = {
+          doctor: doctorResponse.data,
+          slots: availabilityResponse.data,
+          checkoutEnabled: paymentResponse.checkoutEnabled,
+          user: sessionResponse.authenticated ? sessionResponse.user : null,
+        };
+        setPageData(data);
+        setSelectedSlot(data.slots[0]?.id ?? "");
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setErrorMessage(error instanceof Error ? error.message : "Could not load booking details.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [doctorId]);
+
+  async function startCheckout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!pageData?.user) {
+      const redirect = encodeURIComponent(`/appointments/book?doctorId=${doctorId}`);
+      router.push(`/login?redirect=${redirect}`);
+      return;
+    }
+    if (pageData.user.role !== "patient") {
+      setErrorMessage("Appointment booking is available to patient accounts.");
+      return;
+    }
+    if (!selectedSlot) {
+      setErrorMessage("Choose an available appointment time.");
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage("");
+    try {
+      const response = await apiRequest<CheckoutResponse>("/v1/appointments", {
+        method: "POST",
+        credentials: "include",
+        body: JSON.stringify({ slotId: selectedSlot }),
+      });
+      window.location.assign(response.checkoutUrl);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "Could not start checkout.");
+      setSubmitting(false);
+    }
+  }
+
+  if (!doctorId) {
+    return <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">A specialist must be selected before booking.</p>;
+  }
+  if (loading) {
+    return <p className="rounded-2xl bg-white p-8 text-center text-slate-600">Loading booking details…</p>;
+  }
+  if (errorMessage && !pageData) {
+    return <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">{errorMessage}</p>;
+  }
+  if (!pageData) return null;
+
+  const { doctor, slots, checkoutEnabled, user } = pageData;
+  return (
+    <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+      <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex items-start gap-4">
+          <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-50 text-xl font-bold text-teal-800">
+            {doctor.profileImageUrl ? (
+              <Image src={doctor.profileImageUrl} alt="" fill unoptimized className="object-cover" />
+            ) : doctor.name.charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-950">{doctor.name}</h2>
+            <p className="mt-1 text-sm font-medium text-teal-700">{doctor.department}</p>
+            {doctor.isVerified && (
+              <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                <BadgeCheck aria-hidden="true" size={14} /> {doctor.isDemo ? "Demo verified profile" : "Verified"}
+              </span>
+            )}
+          </div>
+        </div>
+        <p className="mt-5 flex items-center gap-2 text-sm text-slate-600">
+          <MapPin aria-hidden="true" size={16} /> {doctor.location}
+        </p>
+        {typeof doctor.rating === "number" && (
+          <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+            <Star aria-hidden="true" size={16} className="fill-amber-400 text-amber-400" />
+            {doctor.rating.toFixed(1)} {doctor.isDemo ? "(demo rating)" : ""}
+          </p>
+        )}
+        <p className="mt-5 border-t border-slate-100 pt-4 text-lg font-bold text-slate-900">
+          {new Intl.NumberFormat("en-BD", {
+            style: "currency",
+            currency: (doctor.currency ?? "BDT").toUpperCase(),
+            maximumFractionDigits: 2,
+          }).format(doctor.consultationFee)}{" "}
+          <span className="text-sm font-normal text-slate-500">/ consultation</span>
+        </p>
+        {doctor.isDemo && (
+          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+            Fictional demo specialist and price; not a real medical provider or offer.
+          </p>
+        )}
+      </article>
+
+      <form onSubmit={startCheckout} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="flex items-center gap-2 text-xl font-bold text-slate-950">
+          <CalendarClock aria-hidden="true" className="text-teal-700" size={22} />
+          Choose a 30-minute slot
+        </h2>
+        <p className="mt-2 text-sm text-slate-600">Times are shown in Asia/Dhaka.</p>
+        {paymentCancelled && (
+          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            Checkout was cancelled. Your appointment was not confirmed.
+          </p>
+        )}
+        {slots.length === 0 ? (
+          <p className="mt-6 rounded-xl bg-slate-50 p-5 text-sm text-slate-600">
+            No available slots are listed. Try another specialist or check back later.
+          </p>
+        ) : (
+          <fieldset className="mt-5 space-y-3">
+            <legend className="sr-only">Available appointment times</legend>
+            {slots.map((slot) => (
+              <label key={slot.id} className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-teal-400">
+                <input
+                  type="radio"
+                  name="slot"
+                  value={slot.id}
+                  checked={selectedSlot === slot.id}
+                  onChange={() => setSelectedSlot(slot.id)}
+                  className="mt-1 accent-teal-700"
+                />
+                <span className="text-sm font-medium text-slate-800">
+                  {formatDhakaTime(slot.startsAt)}
+                  {slot.isDemo && <span className="ml-2 text-xs font-normal text-slate-500">Demo availability</span>}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {user && user.role !== "patient" && (
+          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            Sign in with a patient account to book an appointment.
+          </p>
+        )}
+        {!checkoutEnabled && (
+          <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+            Stripe checkout is disabled until an eligible Stripe account, supported currency,
+            API keys, and webhook are configured.
+          </p>
+        )}
+        {errorMessage && <p role="alert" className="mt-4 text-sm text-red-700">{errorMessage}</p>}
+        <button
+          type="submit"
+          disabled={
+            slots.length === 0 ||
+            submitting ||
+            (Boolean(user) && (!checkoutEnabled || user?.role !== "patient"))
+          }
+          className="mt-5 w-full rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {submitting ? "Opening secure checkout…" : user ? "Book and pay" : "Sign in to continue"}
+        </button>
+        <Link href="/contact" className="mt-4 block text-center text-sm font-semibold text-teal-700 hover:text-teal-800">
+          Need help? Contact support
+        </Link>
+      </form>
+    </div>
+  );
+}

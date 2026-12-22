@@ -1,19 +1,25 @@
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
+  Baby,
   Brain,
-  CalendarCheck,
+  Bone,
   HeartPulse,
-  Search,
   Stethoscope,
 } from "lucide-react";
 import BackendStatus from "@/components/common/BackendStatus";
+import FeaturedDoctors from "@/components/home/FeaturedDoctors";
+import HeroSearch from "@/components/home/HeroSearch";
+import TestimonialSlider from "@/components/home/TestimonialSlider";
 
 const specialties = [
   { name: "Cardiology", detail: "Heart and cardiovascular care", icon: HeartPulse },
   { name: "Neurology", detail: "Brain and nervous system care", icon: Brain },
-  { name: "Pediatrics", detail: "Healthcare for children", icon: Stethoscope },
-  { name: "Orthopedics", detail: "Bone, joint, and muscle care", icon: CalendarCheck },
+  { name: "Pediatrics", detail: "Healthcare for children", icon: Baby },
+  { name: "Dermatology", detail: "Care for skin, hair, and nails", icon: Activity },
+  { name: "Orthopedics", detail: "Bone, joint, and muscle care", icon: Bone },
+  { name: "General Medicine", detail: "General health consultations", icon: Stethoscope },
 ];
 
 export default function HomePage() {
@@ -34,20 +40,20 @@ export default function HomePage() {
               Find a specialist, explore care options, and take the next step
               toward a more organized healthcare journey.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                href="/doctors"
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white transition hover:bg-teal-800"
-              >
-                <Search aria-hidden="true" size={18} />
-                Find a Specialist
-              </Link>
+            <HeroSearch />
+            <div className="mt-4 flex flex-wrap gap-3">
               <Link
                 href="/how-it-works"
                 className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-700 transition hover:border-teal-600 hover:text-teal-700"
               >
-                How it works
+                How care works
                 <ArrowRight aria-hidden="true" size={17} />
+              </Link>
+              <Link
+                href="/about"
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-3 font-semibold text-teal-800 hover:bg-teal-50"
+              >
+                About Mednexa
               </Link>
             </div>
           </div>
@@ -71,6 +77,8 @@ export default function HomePage() {
         </div>
       </section>
 
+      <FeaturedDoctors />
+
       <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-20">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -86,7 +94,7 @@ export default function HomePage() {
             All departments <ArrowRight aria-hidden="true" size={16} />
           </Link>
         </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {specialties.map(({ name, detail, icon: Icon }) => (
             <Link
               key={name}
@@ -123,10 +131,10 @@ export default function HomePage() {
           </div>
           <ol className="grid gap-4 sm:grid-cols-2">
             {[
-              "Find a specialist",
-              "Choose a suitable appointment",
-              "Confirm your booking",
-              "Prepare for your consultation",
+              "Find Doctor",
+              "Pick Slot",
+              "Instant Payment",
+              "Get Consultation",
             ].map((step, index) => (
               <li key={step} className="flex items-start gap-4 rounded-xl bg-slate-50 p-5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-white">
@@ -136,7 +144,34 @@ export default function HomePage() {
               </li>
             ))}
           </ol>
+          <p className="mt-4 text-xs leading-5 text-slate-500 md:col-start-2">
+            Demo workflow. Stripe checkout stays disabled until an eligible Stripe account and
+            credentials are configured.
+          </p>
         </div>
+      </section>
+
+      <section className="mx-auto grid max-w-7xl gap-6 px-5 py-16 sm:px-8 md:grid-cols-2 md:py-20">
+        <div className="rounded-3xl bg-teal-800 p-7 text-white sm:p-9">
+          <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-100">
+            Illustrative demo metrics
+          </p>
+          <h2 className="mt-2 text-2xl font-bold">A sample trust snapshot</h2>
+          <p className="mt-2 text-sm leading-6 text-teal-50">
+            Fictional values for this personal project demo, not Mednexa operating results.
+          </p>
+          <div className="mt-7 grid grid-cols-2 gap-4">
+            <div className="rounded-2xl bg-white/10 p-5">
+              <p className="text-3xl font-bold">10,000+</p>
+              <p className="mt-1 text-sm text-teal-50">Demo consultations</p>
+            </div>
+            <div className="rounded-2xl bg-white/10 p-5">
+              <p className="text-3xl font-bold">98.4%</p>
+              <p className="mt-1 text-sm text-teal-50">Sample satisfaction</p>
+            </div>
+          </div>
+        </div>
+        <TestimonialSlider />
       </section>
 
       <section className="mx-auto grid max-w-7xl gap-6 px-5 py-16 sm:px-8 md:grid-cols-2 md:py-20">

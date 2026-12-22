@@ -20,6 +20,7 @@ app.use(cors({
   },
   credentials: true,
 }));
+app.use('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use(express.json({ limit: "10kb" }));
 app.use('/api/v1', router);
 
@@ -29,6 +30,11 @@ app.get('/', (req: Request, res: Response) => {
 });
 
 app.use((error: unknown, _req: Request, res: Response, _next: (error?: unknown) => void) => {
+  if (typeof error === "object" && error !== null && "status" in error && error.status === 413) {
+    res.status(413).json({ success: false, message: "Request payload is too large." });
+    return;
+  }
+
   if (error instanceof DoctorSearchValidationError) {
     res.status(400).json({ success: false, message: error.message });
     return;

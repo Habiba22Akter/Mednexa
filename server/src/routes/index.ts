@@ -2,6 +2,9 @@ import { Router } from "express";
 import { authRouter } from "../modules/auth/auth.route.ts";
 import { availabilityRouter } from "../modules/availability/availability.route.ts";
 import { doctorsRouter } from "../modules/doctors/doctors.route.ts";
+import { appointmentRouter } from "../modules/appointments/appointment.route.ts";
+import { paymentRouter } from "../modules/payments/payment.route.ts";
+import { supportRouter } from "../modules/support/support.route.ts";
 import { trainRouter } from "../modules/train/train.route.ts";
 
 const router = Router();
@@ -16,11 +19,15 @@ router.get("/health", (_req, res) => {
 });
 
 router.use("/auth", authRouter);
+router.use("/appointments", appointmentRouter);
+router.use("/payments", paymentRouter);
 
 router.use('/trains', trainRouter);
 
 router.use('/availability', availabilityRouter);
 
 router.use('/doctors', doctorsRouter);
+
+router.use("/support", supportRouter);
 
 export default router;

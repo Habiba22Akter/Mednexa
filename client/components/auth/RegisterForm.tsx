@@ -83,7 +83,7 @@ export default function RegisterForm() {
             }}
             className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-100"
           >
-            <option value="patient">Patient</option>
+            <option value="patient">User (Patient)</option>
             <option value="operator">Doctor / Operator</option>
           </select>
           {role === "operator" && (

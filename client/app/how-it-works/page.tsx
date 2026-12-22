@@ -10,28 +10,28 @@ import {
 
 export const metadata: Metadata = {
   title: "How It Works",
-  description: "Learn how the Mednexa care discovery and appointment journey is planned to work.",
+  description: "  Learn about the Mednexa demo care discovery and appointment journey.",
 };
 
 const steps = [
   {
-    title: "Find a specialist",
+    title: "Find Doctor",
     description: "Explore doctors by specialty, location, and consultation fee.",
     icon: Search,
   },
   {
-    title: "Choose an appointment",
-    description: "Review available consultation options and select a suitable time.",
+    title: "Pick Slot",
+    description: "Review the available times and select a 30-minute consultation slot.",
     icon: CalendarCheck,
   },
   {
-    title: "Confirm your booking",
-    description: "Review appointment details and complete the booking steps.",
+    title: "Instant Payment",
+    description: "Secure payment checkout is planned; Stripe remains disabled until account eligibility and credentials are configured.",
     icon: CreditCard,
   },
   {
-    title: "Get ready for your visit",
-    description: "Keep appointment details and care notes organized for your consultation.",
+    title: "Get Consultation",
+    description: "After payment confirmation, view your appointment status from My Appointments.",
     icon: ClipboardList,
   },
 ];
@@ -47,8 +47,8 @@ export default function HowItWorksPage() {
           How Mednexa works
         </h1>
         <p className="mt-4 max-w-2xl leading-7 text-slate-600">
-          Mednexa is being built to make specialist discovery and appointment
-          planning easier to follow.
+          Discover a specialist, choose a demo availability slot, and review the planned
+          secure checkout and consultation steps.
         </p>
         <ol className="mt-10 grid gap-5 md:grid-cols-2">
           {steps.map(({ title, description, icon: Icon }, index) => (
@@ -67,6 +67,10 @@ export default function HowItWorksPage() {
             </li>
           ))}
         </ol>
+        <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
+          Demo notice: Sample providers and appointment times are fictional. Stripe payment checkout
+          is disabled until an eligible account and webhook are configured.
+        </p>
         <Link
           href="/doctors"
           className="mt-9 inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white transition hover:bg-teal-800"

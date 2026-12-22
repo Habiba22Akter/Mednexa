@@ -14,12 +14,15 @@ import {
   readOAuthStateCookie,
   readSessionCookie,
   registerWithPassword,
+  saveProfileImage,
   setSessionCookie,
   signInWithGoogle,
+  updateProfile,
   toPublicAuthAccount,
   type OAuthMode,
   type PublicAuthAccount,
 } from "./auth.service.ts";
+import { uploadProfileImage } from "./profile-image.service.ts";
 import type { AccountRole } from "./auth.model.ts";
 
 function getClientUrl() {
@@ -168,6 +171,41 @@ export async function getCurrentSession(req: Request, res: Response) {
     authenticated: Boolean(account),
     user: account,
   });
+}
+
+export async function updateCurrentProfile(req: Request, res: Response) {
+  if (!req.authUser) {
+    res.status(401).json({ success: false, message: "Authentication is required." });
+    return;
+  }
+
+  try {
+    const account = await updateProfile(req.authUser.id, req.body);
+    res.status(200).json({ success: true, user: toPublicAuthAccount(account) });
+  } catch (error) {
+    handleCredentialError(res, error);
+  }
+}
+
+export async function uploadCurrentProfileImage(req: Request, res: Response) {
+  if (!req.authUser) {
+    res.status(401).json({ success: false, message: "Authentication is required." });
+    return;
+  }
+
+  const contentType = req.get("content-type")?.split(";")[0].trim().toLowerCase() ?? "";
+  if (!Buffer.isBuffer(req.body)) {
+    res.status(400).json({ success: false, message: "Send the image file as the request body." });
+    return;
+  }
+
+  try {
+    const imageUrl = await uploadProfileImage(req.body, contentType);
+    const account = await saveProfileImage(req.authUser.id, imageUrl);
+    res.status(200).json({ success: true, user: toPublicAuthAccount(account) });
+  } catch (error) {
+    handleCredentialError(res, error);
+  }
 }
 
 export function logout(_req: Request, res: Response) {

@@ -1,6 +1,8 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa specialist-care platform. A shared sticky navbar and shared footer appear on every route, including not-found pages. The footer includes the brand, healthcare disclaimer, quick links, social network links with the modern X mark, and copyright. The navbar pairs the Mednexa name with a teal HeartPulse icon, links to Home, Find Specialists, Clinics & Departments, How It Works, and AI Health Assistant, and shows Login and Register buttons when signed out. When signed in, it shows the user's avatar, name, role and verification badge, with a dropdown for role-specific dashboard and appointments/schedule options, profile settings, specialist/department links, and sign out. Dashboard, appointments/schedule, and profile pages are marked as coming soon until implemented. Login and registration support email/password and Google OAuth through the server; session JWTs are stored in HttpOnly cookies. Toast notifications include a close button.
+The client is a Next.js App Router application for the Mednexa healthcare-discovery demo. A shared sticky navbar and footer appear on every route. The home page includes an animated specialist/city search, MongoDB-backed top-rated verified specialists, six interactive department cards, a four-step workflow, and clearly labeled fictional metrics and feedback. The doctors catalogue supports specialty, city, and price filters, with booking links for verified profiles. About and Contact pages avoid claiming real provider partnerships or emergency services; contact submissions are saved as support tickets. Authenticated users can manage profile details and upload an avatar through the server-side ImgBB integration. Patient booking supports 30-minute availability slots and Stripe Checkout code, but checkout is disabled until an eligible Stripe account and webhook are configured. Demo doctors and appointment availability can be seeded locally.
+
+The navbar shows Login/Register when signed out and the user's avatar, name, role, and verification badge when signed in. Registration offers User (Patient) or Doctor / Operator; Admin is not a public role choice. Login and registration support email/password and Google OAuth through the server; session JWTs are stored in HttpOnly cookies. Passwords must be at least 6 characters and include an uppercase and lowercase letter. Toast notifications include a close button.
 
 ## Local setup
 
@@ -13,11 +15,11 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). By default, `.env.local` points the local frontend at the deployed API (`https://server-mocha-seven-g96ecy9hf6.vercel.app/api`). It must end in `/api`. To use a local backend instead, change it to `http://localhost:5001/api`.
 After changing `.env.local` or `server/.env`, restart the corresponding dev server so it reloads the environment.
-For JWT/email authentication and Google OAuth setup, follow the manual steps in [the server README](../server/README.md).
+For MongoDB, Google OAuth, ImgBB, SMTP, demo data, and Stripe setup, follow [the server README](../server/README.md). Never place server secrets in a `NEXT_PUBLIC_*` variable.
 
 ## Backend API currently available
 
-The backend uses the official MongoDB Node.js driver and follows a model, service, controller, and route structure for the doctors search API. The client API base URL is `http://localhost:5001/api`; the health check is `GET /v1/health`, and doctor search is `GET /v1/doctors`.
+The backend uses the official MongoDB Node.js driver and a model/service/controller/route structure. The client API base URL is `http://localhost:5001/api`; the main endpoints include `GET /v1/health`, `GET /v1/doctors`, `GET /v1/doctors/featured`, `GET /v1/availability?doctorId=...`, `POST /v1/appointments`, and `POST /v1/support/tickets`.
 
 Example request:
 
@@ -31,14 +33,18 @@ Read [the server README](../server/README.md) for backend setup, MongoDB configu
 
 ## Pages and next phases
 
-- `/` — Home and platform overview.
-- `/doctors` — Search the doctors API by department, location, and fee range.
+- `/` — Animated search, featured verified specialists, departments, workflow, and labeled demo trust content.
+- `/doctors` — Search the doctors API by department, location, and fee range; verified profiles link to booking.
 - `/clinics-departments` — Browse supported department categories; clinic listings await provider data.
-- `/how-it-works` — Overview of the planned discovery and appointment journey.
+- `/how-it-works` — Four-step discovery, slot selection, payment, and consultation workflow.
+- `/about` — Platform mission/vision and explicit demo disclosures; no real team or partner claims.
+- `/contact` — Ticket form, MongoDB storage, configured SMTP notification, demo map, and emergency-care notice.
+- `/profile` — Authenticated name, phone, bio, and ImgBB avatar management.
+- `/appointments`, `/appointments/book`, `/appointments/payment` — Patient appointment list, slot booking, and payment status.
 - `/ai-health-assistant` — Assistant information and safety notice; AI responses are not implemented yet.
 - `/login` and `/register` — Email/password sign-in and account creation, plus Google sign-in/account creation.
 
-Next phases: doctor profiles and operator onboarding; role-based route protection and operator verification; availability slots and collision-safe bookings; payments; patient/operator/admin dashboards, prescriptions, and analytics; clinic listings; AI integration; tests and deployment verification.
+Remaining phases: real operator onboarding and account-to-doctor linking; admin verification and availability management; configure eligible Stripe/SMTP/ImgBB accounts; replace fictional demo data with verified content; patient/operator/admin dashboards; prescriptions and analytics; AI integration; API tests and deployment verification.
 
 ## Validation
 

@@ -21,7 +21,7 @@ export async function apiRequest<T>(
     requestHeaders.set("Authorization", `Bearer ${token}`);
   }
 
-  if (body && !(body instanceof FormData)) {
+  if (typeof body === "string") {
     requestHeaders.set("Content-Type", "application/json");
   }
 

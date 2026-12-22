@@ -39,6 +39,12 @@ export default async function SiteFooter() {
             <Link className="text-slate-600 hover:text-teal-700" href="/how-it-works">
               How It Works
             </Link>
+            <Link className="text-slate-600 hover:text-teal-700" href="/about">
+              About Us
+            </Link>
+            <Link className="text-slate-600 hover:text-teal-700" href="/contact">
+              Contact
+            </Link>
             <Link className="text-slate-600 hover:text-teal-700" href="/ai-health-assistant">
               AI Health Assistant
             </Link>

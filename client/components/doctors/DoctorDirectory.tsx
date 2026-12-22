@@ -2,16 +2,30 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { MapPin, Search, Star } from "lucide-react";
+import { BadgeCheck, MapPin, Search, Star } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 
 interface Doctor {
+  id: string;
   name: string;
   department: string;
   location: string;
   consultationFee: number;
+  currency?: string;
   rating?: number;
+  isVerified?: boolean;
+  isDemo?: boolean;
+  profileImageUrl?: string;
 }
+
+const departments = [
+  "Cardiology",
+  "Neurology",
+  "Pediatrics",
+  "Dermatology",
+  "Orthopedics",
+  "General Medicine",
+];
 
 interface DoctorsResponse {
   success: boolean;
@@ -34,6 +48,7 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
   const [page, setPage] = useState(1);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [totalPages, setTotalPages] = useState(0);
+  const [totalDoctors, setTotalDoctors] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -50,6 +65,7 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
         if (!active) return;
         setDoctors(response.data);
         setTotalPages(response.pagination.totalPages);
+        setTotalDoctors(response.pagination.total);
         setStatus("ready");
       })
       .catch((error: unknown) => {
@@ -87,11 +103,15 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
         <label className="sr-only" htmlFor="department">Department</label>
         <input
           id="department"
+          list="doctor-departments"
           value={department}
           onChange={(event) => setDepartment(event.target.value)}
-          placeholder="Specialty or department"
+          placeholder="All departments"
           className="min-w-0 rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
         />
+        <datalist id="doctor-departments">
+          {departments.map((name) => <option key={name} value={name} />)}
+        </datalist>
         <label className="sr-only" htmlFor="location">Location</label>
         <input
           id="location"
@@ -155,23 +175,40 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
         {status === "ready" && doctors.length > 0 && (
           <>
             <p className="mb-4 text-sm text-slate-600">
-              Showing {doctors.length} of your matching specialists
+              Showing {doctors.length} of {totalDoctors} specialists
             </p>
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
               {doctors.map((doctor, index) => (
                 <article
-                  key={`${doctor.name}-${doctor.department}-${index}`}
+                  key={doctor.id || `${doctor.name}-${doctor.department}-${index}`}
                   className="flex min-h-56 flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
                 >
                   <p className="text-sm font-semibold text-teal-700">{doctor.department}</p>
                   <h2 className="mt-2 text-xl font-bold text-slate-900">{doctor.name}</h2>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {doctor.isVerified && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                        <BadgeCheck aria-hidden="true" size={14} />
+                        {doctor.isDemo ? "Demo verified" : "Verified"}
+                      </span>
+                    )}
+                    {doctor.isDemo && (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                        Demo profile
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-3 flex items-center gap-2 text-sm text-slate-600">
                     <MapPin aria-hidden="true" size={16} />
                     {doctor.location}
                   </p>
                   <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4">
                     <p className="font-semibold text-slate-900">
-                      ৳{doctor.consultationFee}
+                      {new Intl.NumberFormat("en-BD", {
+                        style: "currency",
+                        currency: (doctor.currency ?? "BDT").toUpperCase(),
+                        maximumFractionDigits: 2,
+                      }).format(doctor.consultationFee)}
                       <span className="ml-1 text-xs font-normal text-slate-500">/ visit</span>
                     </p>
                     {typeof doctor.rating === "number" && (
@@ -181,6 +218,18 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
                       </span>
                     )}
                   </div>
+                  {doctor.isVerified ? (
+                    <Link
+                      href={`/appointments/book?doctorId=${encodeURIComponent(doctor.id)}`}
+                      className="mt-4 rounded-lg bg-teal-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-teal-800"
+                    >
+                      View slots &amp; book
+                    </Link>
+                  ) : (
+                    <p className="mt-4 rounded-lg bg-slate-50 px-4 py-2.5 text-center text-xs text-slate-600">
+                      {doctor.isDemo ? "Demo profile" : "Booking is unavailable until this provider is verified."}
+                    </p>
+                  )}
                 </article>
               ))}
             </div>

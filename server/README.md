@@ -47,6 +47,14 @@ Keep the client secret and JWT secret only in `server/.env`; never commit them o
 
 In MongoDB Atlas, create a database user and allow the development machine in Network Access. Set `MONGODB_URI` to a valid complete Atlas connection string, or leave it empty to use the existing Atlas host with `DB_USERNAME` and `DB_PASSWORD` (do not enter a partial/placeholder URI). The client `.env.local` uses the deployed API by default. Start only the client with `npm run dev` from `client` when using the deployed API. Start the server locally only when switching `NEXT_PUBLIC_API_URL` to `http://localhost:5001/api`. The first successful account operation creates the `users` collection and its unique email/Google ID indexes.
 
+Optional integrations:
+
+- Set `IMGBB_API_KEY` in the server environment for authenticated profile-image uploads. Image files are sent from the API to ImgBB; the key is never exposed to the browser.
+- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SUPPORT_EMAIL` to deliver contact-ticket notifications. For Gmail, use `smtp.gmail.com`, port `465`, secure `true`, and a Google App Password (not the normal account password). Tickets are saved in MongoDB even when email is unconfigured; the client reports that notification was not sent.
+- Stripe Checkout is deliberately disabled by default. The official Stripe supported-country list does not currently include Bangladesh; do not misstate the business country. Enable checkout only for a legitimately eligible Stripe account, supported currency, and configured webhook. Set `STRIPE_CHECKOUT_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_CURRENCY` only after that setup is complete.
+
+To add fictional demo doctors and 30-minute availability slots to a development database, set `ALLOW_DEMO_SEED=true` in `server/.env` and run `npm run seed:demo`. The script refuses to run in production, is repeatable, and labels sample records as demo data.
+
 ## Vercel environment setup
 
 Set these variables in the **server Vercel project** for Production (and Preview if used), then redeploy the server. Keep both origins in `CLIENT_URL` to allow the local client to call the deployed API:
@@ -61,15 +69,28 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 ## Available endpoints
 
 - `GET /api/v1/health` returns API health and a timestamp.
-- `GET /api/v1/doctors` searches the `doctors` collection.
+- `GET /api/v1/doctors` searches the `doctors` collection by specialty, location, and fee.
+- `GET /api/v1/doctors/featured?limit=3` returns top-rated records with `isVerified: true`.
+- `GET /api/v1/doctors/:id` returns a specialist profile.
+- `GET /api/v1/availability?doctorId=...` returns open slots in the next 30 days.
 - `POST /api/v1/auth/register` creates an email/password account and sets a JWT session cookie.
 - `POST /api/v1/auth/login` verifies an email/password account and sets a JWT session cookie.
 - `POST /api/v1/auth/google` starts Google OAuth (`mode=login` or `mode=register`; registration accepts `role=patient` or `role=operator`) and returns the provider authorization URL.
 - `GET /api/v1/auth/google/callback` verifies Google's response, creates or updates the Google account in `users`, and sets a signed HttpOnly session cookie.
 - `GET /api/v1/auth/me` returns the current session user, if any.
+- `PATCH /api/v1/auth/profile` updates the signed-in user's name, phone number, and bio.
+- `POST /api/v1/auth/profile/avatar` uploads a JPEG, PNG, or WebP (up to 5 MB) to ImgBB and updates the avatar URL.
 - `POST /api/v1/auth/logout` clears the session cookie.
+- `POST /api/v1/support/tickets` validates and stores a support ticket, then attempts SMTP notification.
+- `GET /api/v1/payments/status` reports whether Stripe checkout is enabled.
+- `POST /api/v1/appointments` creates a patient-only, collision-safe slot reservation and Stripe Checkout session when enabled.
+- `GET /api/v1/appointments/mine` lists the signed-in patient's appointments.
+- `GET /api/v1/appointments/payment/:sessionId` returns the signed-in patient's payment state.
+- `POST /api/v1/payments/webhook` verifies Stripe signatures and confirms or releases appointment slots.
 
-Registration requires a name, valid email, password with at least 6 characters including uppercase and lowercase letters, and optional patient/operator role and profile image URL. Passwords are validated and hashed with bcrypt before storage. Newly registered operator accounts have `operatorStatus: "pending"` until an admin verification feature is added. Authentication uses a 7-day JWT in an HttpOnly, SameSite cookie. Credential endpoints require the configured frontend Origin and are rate-limited. OAuth start requires the configured frontend Origin and uses a short-lived HttpOnly state cookie to validate the callback; Google accounts must have a verified email. A verified Google email can link to an existing account; repeated Google sign-ins keep the account's existing role.
+Registration requires a name, valid email, password with at least 6 characters including uppercase and lowercase letters, and optional patient/operator role and profile image URL. The public role choices are User (stored as `patient`) and Doctor / Operator; Admin is never selectable during public registration. Passwords are validated and hashed with bcrypt before storage. Newly registered operator accounts have `operatorStatus: "pending"` until verified. Authentication uses a 7-day JWT in an HttpOnly, SameSite cookie. Credential endpoints require the configured frontend Origin and are rate-limited. OAuth start requires the configured frontend Origin and uses a short-lived HttpOnly state cookie to validate the callback; Google accounts must have a verified email. A verified Google email can link to an existing account; repeated Google sign-ins keep the account's existing role.
+
+The reusable `requireAuth` and `requireRoles(...)` middleware verifies the session against the current account and supports `admin`, `operator`, and `patient` roles. Apply both guards to private API routes (`requireAuth` before `requireRoles`). Admin accounts must be assigned through trusted database access, not public registration; to promote an existing trusted account in MongoDB, run `db.users.updateOne({ email: "admin@example.com" }, { $set: { role: "admin" } })` with its real email. Keep Atlas access restricted and do not expose admin role selection to clients.
 
 For production, use HTTPS and a strong random `JWT_SECRET` (at least 32 bytes). If the frontend and API are on separate hosts, configure `CLIENT_URL` as the exact frontend origin and the OAuth callback as the exact backend URL in Google Cloud Console. The API enables credentialed CORS only for that origin.
 
@@ -81,23 +102,23 @@ Example:
 http://localhost:5001/api/v1/doctors?department=Cardiology&location=Dhaka&minFee=500&maxFee=1500&page=1&limit=10&sortBy=rating&sortOrder=desc
 ```
 
-The doctor and authentication data layers are organized as model → service → controller → route. `CLIENT_URL` accepts a comma-separated allowlist of exact frontend origins; its first origin is where Google sign-in redirects after callback. Cross-origin API requests allow credentials only for configured origins.
+The doctor, appointment, support-ticket, and authentication data layers are organized as model → service → controller → route. Availability is stored in `availability_slots`; a conditional MongoDB update reserves a slot for a single patient while payment is pending. Stripe webhook events are signature-verified before appointment state changes. `CLIENT_URL` accepts a comma-separated allowlist of exact frontend origins; its first origin is where Google sign-in redirects after callback. Cross-origin API requests allow credentials only for configured origins.
 
 ## Commands
 
 ```powershell
 npm run dev
+npm run seed:demo
 npm run typecheck
 npm run build
 ```
 
 ## Next phases
 
-1. Connect the client specialist search page and add representative doctor records.
-2. Add doctor profile management and admin verification.
-3. Add email/password authentication and role-based API authorization for protected routes.
-4. Add slot availability, collision-safe bookings, and appointment lifecycle management.
-5. Integrate sandbox payments and transaction records.
-6. Build role dashboards, prescriptions, and aggregation analytics.
-7. Add AI assistant and remaining patient-facing pages.
-8. Add API tests and deploy the client/server with production environment settings.
+1. Add real operator onboarding, provider-to-account linking, and admin verification workflows.
+2. Apply role middleware to operator-managed availability and admin-verification APIs.
+3. Configure an eligible Stripe account and webhook before enabling paid checkout.
+4. Configure SMTP and ImgBB production credentials and verify email/image delivery.
+5. Build operator/admin dashboards, prescriptions, and analytics.
+6. Replace all fictional demo metrics, testimonials, providers, and availability with verified data.
+7. Add API tests and deploy the client/server with production environment settings.

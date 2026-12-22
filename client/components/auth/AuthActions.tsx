@@ -33,7 +33,7 @@ interface SessionResponse {
 function roleLabel(role: string) {
   if (role === "operator") return "Doctor / Operator";
   if (role === "admin") return "Admin";
-  return "Patient";
+  return "User (Patient)";
 }
 
 function dashboardLabel(role: string) {
@@ -56,16 +56,22 @@ export default function AuthActions() {
 
   useEffect(() => {
     let active = true;
-    apiRequest<SessionResponse>("/v1/auth/me", { credentials: "include" })
-      .then((response) => {
-        if (active) setUser(response.authenticated ? response.user : null);
-      })
-      .catch((error: unknown) => {
-        console.error("Could not check the current session:", error);
-      });
+    function loadSession() {
+      apiRequest<SessionResponse>("/v1/auth/me", { credentials: "include" })
+        .then((response) => {
+          if (active) setUser(response.authenticated ? response.user : null);
+        })
+        .catch((error: unknown) => {
+          console.error("Could not check the current session:", error);
+        });
+    }
+
+    loadSession();
+    window.addEventListener("mednexa:profile-updated", loadSession);
 
     return () => {
       active = false;
+      window.removeEventListener("mednexa:profile-updated", loadSession);
     };
   }, []);
 
@@ -206,30 +212,39 @@ export default function AuthActions() {
                 Soon
               </span>
             </button>
-            <button
-              type="button"
+            {user.role === "patient" ? (
+              <Link
+                href="/appointments"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
+              >
+                <CalendarClock aria-hidden="true" size={17} className="text-slate-500" />
+                <span className="flex-1">{appointmentsLabel(user.role)}</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => showFeatureComingSoon(appointmentsLabel(user.role))}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
+              >
+                <CalendarClock aria-hidden="true" size={17} className="text-slate-500" />
+                <span className="flex-1">{appointmentsLabel(user.role)}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                  Soon
+                </span>
+              </button>
+            )}
+            <Link
+              href="/profile"
               role="menuitem"
-              onClick={() => showFeatureComingSoon(appointmentsLabel(user.role))}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
-            >
-              <CalendarClock aria-hidden="true" size={17} className="text-slate-500" />
-              <span className="flex-1">{appointmentsLabel(user.role)}</span>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                Soon
-              </span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => showFeatureComingSoon("Profile settings")}
+              onClick={() => setMenuOpen(false)}
               className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
             >
               <Settings2 aria-hidden="true" size={17} className="text-slate-500" />
               <span className="flex-1">Profile Settings</span>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                Soon
-              </span>
-            </button>
+            </Link>
             <div className="my-1 border-t border-slate-100" />
             <Link
               href="/doctors"
