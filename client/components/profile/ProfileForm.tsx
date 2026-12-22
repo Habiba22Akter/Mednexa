@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiRequest } from "@/lib/api";
 
@@ -32,6 +33,8 @@ export default function ProfileForm() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [removingImage, setRemovingImage] = useState(false);
+  const [imageRevision, setImageRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -73,7 +76,7 @@ export default function ProfileForm() {
         }),
       });
       setUser(response.user);
-      window.dispatchEvent(new Event("mednexa:profile-updated"));
+      window.dispatchEvent(new CustomEvent("mednexa:profile-updated", { detail: response.user }));
       toast.success("Profile updated.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not update your profile.");
@@ -105,13 +108,33 @@ export default function ProfileForm() {
         body: file,
       });
       setUser(response.user);
-      window.dispatchEvent(new Event("mednexa:profile-updated"));
+      setImageRevision((revision) => revision + 1);
+      window.dispatchEvent(new CustomEvent("mednexa:profile-updated", { detail: response.user }));
       form.reset();
       toast.success("Profile image updated.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not upload your image.");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function removeAvatar() {
+    if (!user?.profileImageUrl || !window.confirm("Remove your profile image?")) return;
+    setRemovingImage(true);
+    try {
+      const response = await apiRequest<ProfileResponse>("/v1/auth/profile/avatar", {
+        method: "DELETE",
+        credentials: "include",
+      });
+      setUser(response.user);
+      setImageRevision((revision) => revision + 1);
+      window.dispatchEvent(new CustomEvent("mednexa:profile-updated", { detail: response.user }));
+      toast.success("Profile image removed.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not remove your profile image.");
+    } finally {
+      setRemovingImage(false);
     }
   }
 
@@ -133,7 +156,7 @@ export default function ProfileForm() {
         <div className="mt-5 flex items-center gap-4">
           <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-100 text-2xl font-bold text-teal-800">
             {user.profileImageUrl ? (
-              <Image src={user.profileImageUrl} alt="Your profile" fill unoptimized className="object-cover" />
+              <Image key={`${user.profileImageUrl}-${imageRevision}`} src={user.profileImageUrl} alt="Your profile" fill unoptimized className="object-cover" />
             ) : (
               user.name.charAt(0).toUpperCase()
             )}
@@ -153,11 +176,22 @@ export default function ProfileForm() {
           />
           <button
             type="submit"
-            disabled={uploading}
+            disabled={uploading || removingImage}
             className="rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50 disabled:opacity-60"
           >
             {uploading ? "Uploading…" : "Upload image"}
           </button>
+          {user.profileImageUrl && (
+            <button
+              type="button"
+              onClick={() => void removeAvatar()}
+              disabled={uploading || removingImage}
+              className="ml-2 inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+            >
+              <Trash2 aria-hidden="true" size={16} />
+              {removingImage ? "Removing…" : "Remove image"}
+            </button>
+          )}
         </form>
       </section>
 

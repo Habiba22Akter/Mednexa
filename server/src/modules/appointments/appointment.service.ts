@@ -38,6 +38,14 @@ export class PaymentConfigurationError extends Error {
   }
 }
 
+function readPatientContext(value: unknown, field: string) {
+  if (value === undefined) return "";
+  if (typeof value !== "string") throw new AuthRequestError(`${field} must be text.`, 400);
+  const text = value.trim();
+  if (text.length > 5000) throw new AuthRequestError(`${field} must be 5,000 characters or fewer.`, 400);
+  return text;
+}
+
 export class PaymentProviderError extends Error {
   public readonly statusCode = 502;
 
@@ -137,6 +145,7 @@ export async function createAppointmentCheckout(
   patient: PublicAuthAccount,
   slotIdValue: unknown,
   clientOrigin: string | undefined,
+  patientContext?: { medicalHistory?: unknown; symptoms?: unknown },
 ) {
   if (typeof slotIdValue !== "string" || !ObjectId.isValid(slotIdValue)) {
     throw new AuthRequestError("Choose a valid available time slot.", 400);
@@ -155,7 +164,7 @@ export async function createAppointmentCheckout(
   if (mode !== "online" && mode !== "in_person") {
     throw new AuthRequestError("This time slot has an invalid consultation mode.", 409);
   }
-  const consultationFee = slot.consultationFee ?? doctor.consultationFee;
+  const consultationFee = doctor.consultationFee;
   if (!Number.isFinite(consultationFee) || consultationFee <= 0) {
     throw new AuthRequestError("This specialist does not have a valid consultation fee.", 400);
   }
@@ -191,6 +200,8 @@ export async function createAppointmentCheckout(
       currency,
       mode,
       consultationStatus: "pending",
+      patientMedicalHistory: readPatientContext(patientContext?.medicalHistory, "Medical history"),
+      patientSymptoms: readPatientContext(patientContext?.symptoms, "Current symptoms"),
     });
     appointmentId = appointment._id;
     await attachAppointmentToSlot(slotId, patientId, appointment._id);
@@ -309,6 +320,8 @@ export async function getMyAppointments(patientIdValue: string) {
       endsAt: slot?.endsAt.toISOString() ?? null,
       status: appointment.status,
       consultationStatus: appointment.consultationStatus ?? "pending",
+      prescriptionText: appointment.prescriptionText ?? "",
+      consultationNotesText: appointment.consultationNotesText ?? "",
       feedbackRating: appointment.feedbackRating ?? null,
       mode: appointment.mode ?? slot?.mode ?? "online",
       amount: appointment.amount,

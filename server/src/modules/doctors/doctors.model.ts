@@ -42,7 +42,7 @@ export async function findDoctors(
 ): Promise<WithId<Doctor>[]> {
   return getDatabase()
     .collection<Doctor>("doctors")
-    .find({ ...filters, isSuspended: { $ne: true } })
+    .find({ ...filters, isVerified: true, isSuspended: { $ne: true } })
     .sort(sort)
     .skip(skip)
     .limit(limit)
@@ -52,8 +52,24 @@ export async function findDoctors(
 export async function countDoctors(filters: Filter<Doctor>): Promise<number> {
   return getDatabase().collection<Doctor>("doctors").countDocuments({
     ...filters,
+    isVerified: true,
     isSuspended: { $ne: true },
   });
+}
+
+export async function listDoctorFilterOptions() {
+  const doctors = getDatabase().collection<Doctor>("doctors");
+  const activeFilter = { isVerified: true, isSuspended: { $ne: true } };
+  const [rawDepartments, rawLocations] = await Promise.all([
+    doctors.distinct("department", activeFilter),
+    doctors.distinct("location", activeFilter),
+  ]);
+  const departments = rawDepartments.filter((value): value is string => typeof value === "string");
+  const locations = rawLocations.filter((value): value is string => typeof value === "string");
+  return {
+    departments: departments.sort((left, right) => left.localeCompare(right)),
+    locations: locations.sort((left, right) => left.localeCompare(right)),
+  };
 }
 
 export async function listAdminDoctors(page: number, limit: number, verified?: boolean) {
@@ -62,7 +78,7 @@ export async function listAdminDoctors(page: number, limit: number, verified?: b
       ? {}
       : verified
         ? { isVerified: true }
-        : { isVerified: { $ne: true } }),
+        : { isVerified: { $ne: true }, isSuspended: { $ne: true } }),
   };
   const collection = getDatabase().collection<Doctor>("doctors");
   const [data, total] = await Promise.all([

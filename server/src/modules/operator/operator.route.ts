@@ -10,6 +10,7 @@ import {
   getSlots,
   recordInPersonPayment,
   updateAttendance,
+  updateClinicalRecord,
   updateProgress,
   updateSlot,
 } from "./operator.controller.ts";
@@ -32,6 +33,11 @@ operatorRouter.patch(
   "/me/appointments/:appointmentId/progress",
   requireClientOrigin,
   updateProgress,
+);
+operatorRouter.patch(
+  "/me/appointments/:appointmentId/clinical-record",
+  requireClientOrigin,
+  updateClinicalRecord,
 );
 operatorRouter.patch(
   "/me/appointments/:appointmentId/payment",

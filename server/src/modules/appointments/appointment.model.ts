@@ -38,6 +38,10 @@ export interface Appointment {
   consultationStatus?: ConsultationStatus;
   attendanceStatus?: AttendanceStatus;
   feedbackRating?: number;
+  patientMedicalHistory?: string;
+  patientSymptoms?: string;
+  prescriptionText?: string;
+  consultationNotesText?: string;
   paidAt?: Date;
   paidBy?: ObjectId;
   mode?: SlotMode;
@@ -200,6 +204,17 @@ export async function createAppointment(
   const appointment: Appointment = { ...input, createdAt: now, updatedAt: now };
   const result = await getDatabase().collection<Appointment>("appointments").insertOne(appointment);
   return { ...appointment, _id: result.insertedId };
+}
+
+export async function updateOperatorClinicalRecord(
+  appointmentId: ObjectId,
+  doctorId: ObjectId,
+  record: { prescriptionText: string; consultationNotesText: string },
+) {
+  return getDatabase().collection<Appointment>("appointments").updateOne(
+    { _id: appointmentId, doctorId, consultationStatus: { $in: ["in_progress", "completed"] } },
+    { $set: { ...record, updatedAt: new Date() } },
+  );
 }
 
 export async function attachAppointmentToSlot(
@@ -496,12 +511,14 @@ export async function getPlatformAppointmentAnalytics(now = new Date()) {
     .aggregate<{
       totals: Array<{ totalAppointments: number }>;
       active: Array<{ activeAppointments: number }>;
+      statuses: Array<{ _id: AppointmentStatus; count: number }>;
       revenue: Array<{ _id: string; amount: number; count: number }>;
       specialties: Array<{ _id: string; count: number }>;
     }>([
       {
         $facet: {
           totals: [{ $count: "totalAppointments" }],
+          statuses: [{ $group: { _id: "$status", count: { $sum: 1 } } }],
           active: [
             {
               $match: {
@@ -559,6 +576,9 @@ export async function getPlatformAppointmentAnalytics(now = new Date()) {
   return {
     totalAppointments: result?.totals[0]?.totalAppointments ?? 0,
     activeAppointments: result?.active[0]?.activeAppointments ?? 0,
+    appointmentStatuses: Object.fromEntries(
+      (result?.statuses ?? []).map((entry) => [entry._id, entry.count]),
+    ) as Partial<Record<AppointmentStatus, number>>,
     revenue: (result?.revenue ?? []).map((entry) => ({
       currency: entry._id.toUpperCase(),
       amount: entry.amount,

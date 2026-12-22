@@ -113,6 +113,7 @@ export async function getAdminOverview() {
     suspendedDoctorListings: suspendedDoctorCount,
     totalAppointments: appointments.totalAppointments,
     activeAppointments: appointments.activeAppointments,
+    appointmentStatuses: appointments.appointmentStatuses,
     revenue: appointments.revenue,
     topSpecialties: appointments.topSpecialties,
   };

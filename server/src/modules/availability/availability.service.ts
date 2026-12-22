@@ -38,7 +38,7 @@ export async function getAvailableSlots(query: Record<string, unknown>) {
     doctorId: slot.doctorId.toHexString(),
     startsAt: slot.startsAt.toISOString(),
     endsAt: slot.endsAt.toISOString(),
-    consultationFee: slot.consultationFee ?? doctor?.consultationFee ?? null,
+    consultationFee: doctor.consultationFee,
     currency: (doctor?.currency ?? "bdt").toUpperCase(),
     mode: slot.mode ?? "online",
     isDemo: slot.isDemo === true,

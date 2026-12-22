@@ -8,6 +8,20 @@ export class SupportMailConfigurationError extends Error {
   }
 }
 
+export function isSupportMailConfigured() {
+  const port = Number(process.env.SMTP_PORT || 587);
+  return Boolean(
+    process.env.SMTP_HOST &&
+    process.env.SMTP_USER &&
+    process.env.SMTP_PASSWORD &&
+    process.env.SMTP_FROM &&
+    process.env.SUPPORT_EMAIL &&
+    Number.isInteger(port) &&
+    port >= 1 &&
+    port <= 65535,
+  );
+}
+
 export async function sendSupportTicketEmail(ticket: SupportTicket & { id?: string }) {
   const host = process.env.SMTP_HOST;
   const port = Number(process.env.SMTP_PORT || 587);

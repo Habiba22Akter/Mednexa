@@ -7,8 +7,6 @@ import { apiRequest } from "@/lib/api";
 interface TicketResponse {
   success: boolean;
   ticketId: string;
-  emailSent: boolean;
-  emailWarning?: string;
 }
 
 export default function ContactForm() {
@@ -32,13 +30,7 @@ export default function ContactForm() {
         }),
       });
       form.reset();
-      if (response.emailSent) {
-        toast.success(`Support request received. Reference: ${response.ticketId}`);
-      } else {
-        toast.warning(
-          `${response.emailWarning ?? "Request saved, but email notification is not set up yet."} Reference: ${response.ticketId}`,
-        );
-      }
+      toast.success(`Support ticket saved. Reference: ${response.ticketId}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not submit your support request.");
     } finally {

@@ -68,6 +68,10 @@ export default function FeaturedDoctors() {
         </Link>
       </div>
 
+      <p className="mt-3 text-sm text-slate-600">
+        Sample profiles, fees, ratings, and availability are illustrative portfolio content.
+      </p>
+
       {status === "loading" && (
         <p className="mt-8 rounded-xl bg-white p-8 text-center text-slate-600">Loading featured specialists…</p>
       )}
@@ -96,14 +100,14 @@ export default function FeaturedDoctors() {
                 <div className="min-w-0">
                   <p className="font-bold text-slate-900">{doctor.name}</p>
                   <p className="mt-1 text-sm text-teal-700">{doctor.department}</p>
-                  {doctor.isVerified && (
+                  {doctor.isVerified && !doctor.isDemo && (
                     <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                       <BadgeCheck aria-hidden="true" size={14} /> Verified
                     </span>
                   )}
                   {doctor.isDemo && (
                     <span className="ml-2 mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                      Demo profile
+                      Sample listing
                     </span>
                   )}
                 </div>

@@ -11,6 +11,7 @@ import {
   getOAuthStateCookie,
   getSessionAccount,
   loginWithPassword,
+  removeProfileImage,
   readOAuthStateCookie,
   readSessionCookie,
   registerWithPassword,
@@ -202,6 +203,19 @@ export async function uploadCurrentProfileImage(req: Request, res: Response) {
   try {
     const imageUrl = await uploadProfileImage(req.body, contentType);
     const account = await saveProfileImage(req.authUser.id, imageUrl);
+    res.status(200).json({ success: true, user: toPublicAuthAccount(account) });
+  } catch (error) {
+    handleCredentialError(res, error);
+  }
+}
+
+export async function deleteCurrentProfileImage(req: Request, res: Response) {
+  if (!req.authUser) {
+    res.status(401).json({ success: false, message: "Authentication is required." });
+    return;
+  }
+  try {
+    const account = await removeProfileImage(req.authUser.id);
     res.status(200).json({ success: true, user: toPublicAuthAccount(account) });
   } catch (error) {
     handleCredentialError(res, error);

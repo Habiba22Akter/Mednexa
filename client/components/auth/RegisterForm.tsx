@@ -28,6 +28,7 @@ export default function RegisterForm() {
           profileImageUrl: formData.get("profileImageUrl") || undefined,
         }),
       });
+      window.dispatchEvent(new Event("mednexa:auth-updated"));
       toast.success("Your account has been created.");
       router.push("/");
       router.refresh();

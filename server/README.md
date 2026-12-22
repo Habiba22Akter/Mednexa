@@ -20,12 +20,16 @@ Set your Atlas and Google OAuth values in `server/.env`:
 ```text
 DB_USERNAME=your-atlas-username
 DB_PASSWORD=your-atlas-password
-MONGODB_URI=mongodb+srv://...
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster-host>/Mednexa?retryWrites=true&w=majority
 PORT=5001
-CLIENT_URL=https://client-five-black-11.vercel.app,http://localhost:3000
+CLIENT_URL=http://localhost:3000
+# Deployment client origin:
+# CLIENT_URL=https://client-five-black-11.vercel.app
 GOOGLE_CLIENT_ID=your-google-oauth-client-id
 GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
-GOOGLE_CALLBACK_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback
+GOOGLE_CALLBACK_URL=http://localhost:5001/api/v1/auth/google/callback
+# Deployment OAuth callback:
+# GOOGLE_CALLBACK_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback
 JWT_SECRET=at-least-32-random-bytes
 ```
 
@@ -39,13 +43,13 @@ Manual Google setup:
 
 1. In Google Cloud Console, configure the OAuth consent screen and add your account as a test user if the app remains in Testing.
 2. Create an OAuth 2.0 client with application type **Web application**.
-3. Add `https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback` as an authorized redirect URI. Add `http://localhost:5001/api/v1/auth/google/callback` too only if testing Google OAuth against a local API.
+3. Add `http://localhost:5001/api/v1/auth/google/callback` as an authorized redirect URI for local development. Keep the deployed callback `https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback` too when you need OAuth on the deployed API.
 4. Copy the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`.
 5. Generate `JWT_SECRET` using the command above, then restart the API.
 
 Keep the client secret and JWT secret only in `server/.env`; never commit them or expose the Google client secret through `NEXT_PUBLIC_*`.
 
-In MongoDB Atlas, create a database user and allow the development machine in Network Access. Set `MONGODB_URI` to a valid complete Atlas connection string, or leave it empty to use the existing Atlas host with `DB_USERNAME` and `DB_PASSWORD` (do not enter a partial/placeholder URI). The client `.env.local` uses the deployed API by default. Start only the client with `npm run dev` from `client` when using the deployed API. Start the server locally only when switching `NEXT_PUBLIC_API_URL` to `http://localhost:5001/api`. The first successful account operation creates the `users` collection and its unique email/Google ID indexes.
+In MongoDB Atlas, create a database user and allow the development machine in Network Access. Set `MONGODB_URI` to the complete Atlas connection string with `/Mednexa` after the host and before the query string. The local client `.env.local` points to `http://localhost:5001/api`; run both the server and client for local development. To use the deployed API instead, set the client URL to `https://server-mocha-seven-g96ecy9hf6.vercel.app/api`. The first successful account operation creates the `users` collection and its unique email/Google ID indexes.
 
 Optional integrations:
 
@@ -53,7 +57,7 @@ Optional integrations:
 - Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SUPPORT_EMAIL` to deliver contact-ticket notifications. For Gmail, use `smtp.gmail.com`, port `465`, secure `true`, and a Google App Password (not the normal account password). Tickets are saved in MongoDB even when email is unconfigured; the client reports that notification was not sent.
 - Stripe Checkout is deliberately disabled by default. Stripe's current supported-country list does not include Bangladesh; enable checkout only for an account legitimately registered in a supported country, its supported settlement currency, and a configured webhook. For sandbox testing, add Stripe test-mode `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to the server `.env`, set `STRIPE_CURRENCY` to the test account's supported currency, then set `STRIPE_CHECKOUT_ENABLED=true`. Use the Stripe CLI to forward `checkout.session.completed`, `checkout.session.expired`, and `checkout.session.async_payment_failed` to `http://localhost:5001/api/v1/payments/webhook`; set the CLI-provided signing secret as `STRIPE_WEBHOOK_SECRET`. Never put these values in the client environment. Production needs live keys and a production webhook signing secret.
 
-To add fictional demo doctors and 30-minute availability slots to a development database, set `ALLOW_DEMO_SEED=true` in `server/.env` and run `npm run seed:demo`. The script refuses to run in production, is repeatable, and labels sample records as demo data.
+To add 18 fictional showcase specialists across six departments and several Bangladesh areas, plus 30-minute availability slots for the next 14 days, set `ALLOW_DEMO_SEED=true` in `server/.env` and run `npm run seed:demo`. The script updates its existing keyed showcase records, refuses to run in production, and marks listings/slots as sample content so they are not mistaken for real providers or appointments.
 
 ## Vercel environment setup
 
@@ -64,12 +68,13 @@ Set these variables in the **server Vercel project** for Production (and Preview
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SECRET`.
 - `GOOGLE_CALLBACK_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback`.
 
-In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api` for Production and redeploy the client. The `/api` suffix is required because the Express app mounts its routes under `/api/v1`. The local `.env.local` now uses this same deployed API URL so you do not need to switch it when moving between localhost and the live client.
+In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api` for Production and redeploy the client. The `/api` suffix is required because the Express app mounts its routes under `/api/v1`. Local development uses `http://localhost:5001/api` in `client/.env.local`; deployment URLs are kept here for production setup.
 
 ## Available endpoints
 
 - `GET /api/v1/health` returns API health and a timestamp.
-- `GET /api/v1/doctors` searches the `doctors` collection by specialty, location, and fee.
+- `GET /api/v1/doctors` searches the `doctors` collection by text, specialty, location, and fee, with pagination and sorting.
+- `GET /api/v1/doctors/filters` returns active department and location options for the specialist directory.
 - `GET /api/v1/doctors/featured?limit=3` returns top-rated records with `isVerified: true`.
 - `GET /api/v1/doctors/:id` returns a specialist profile.
 - `GET /api/v1/availability?doctorId=...` returns open slots in the next 30 days.
@@ -80,10 +85,11 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `GET /api/v1/auth/me` returns the current session user, if any.
 - `PATCH /api/v1/auth/profile` updates the signed-in user's name, phone number, and bio.
 - `POST /api/v1/auth/profile/avatar` uploads a JPEG, PNG, or WebP (up to 5 MB) to ImgBB and updates the avatar URL.
+- `DELETE /api/v1/auth/profile/avatar` removes the avatar URL from the signed-in user's Mednexa profile; the external ImgBB image is not deleted.
 - `POST /api/v1/auth/logout` clears the session cookie.
 - `POST /api/v1/support/tickets` validates and stores a support ticket, then attempts SMTP notification.
 - `GET /api/v1/payments/status` reports whether Stripe checkout is enabled.
-- `POST /api/v1/appointments` creates a patient-only reservation, using Stripe Checkout for online slots and pay-at-clinic status for in-person slots.
+- `POST /api/v1/appointments` creates a patient-only reservation, using Stripe Checkout for online slots and pay-at-clinic status for in-person slots; it may include appointment-specific patient medical history and symptoms (up to 5,000 characters each), visible only to the linked operator queue.
 - `GET /api/v1/appointments/mine` lists the signed-in patient's appointments.
 - `PATCH /api/v1/appointments/mine/:appointmentId/feedback` records a one-time 1-5 rating after a consultation is completed.
 - `POST /api/v1/appointments/mine/:appointmentId/cancel` cancels a patient's pending appointment after verifying/expiring its Stripe session and releasing the held slot.
@@ -93,12 +99,13 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `GET /api/v1/operators/me` returns the verified operator's securely linked specialist profile.
 - `GET /api/v1/operators/me/slots` lists the linked specialist's schedule.
 - `POST /api/v1/operators/me/slots`, `PATCH /api/v1/operators/me/slots/:slotId`, and `DELETE /api/v1/operators/me/slots/:slotId` manage future availability; overlapping time ranges are rejected.
-- `GET /api/v1/operators/me/appointments` returns the linked specialist's patient queue and appointment contact details.
+- `GET /api/v1/operators/me/appointments` returns the linked specialist's patient queue, appointment contact details, and any patient-provided context for those appointments.
 - `PATCH /api/v1/operators/me/appointments/:appointmentId/attendance` marks attendance or no-show.
 - `PATCH /api/v1/operators/me/appointments/:appointmentId/progress` advances a consultation from pending to in-progress to completed.
+- `PATCH /api/v1/operators/me/appointments/:appointmentId/clinical-record` saves prescription text and consultation notes for an appointment owned by the operator's linked specialist profile, after the consultation starts.
 - `PATCH /api/v1/operators/me/appointments/:appointmentId/payment` records an in-person payment received at the clinic.
 - `GET /api/v1/operators/me/analytics` returns appointment, paid revenue by currency, and submitted patient-rating aggregates.
-- `GET /api/v1/admin/overview` returns global account/doctor/appointment counts, paid revenue by currency, and top specialties.
+- `GET /api/v1/admin/overview` returns global account/doctor/appointment counts, appointment/payment status totals, paid revenue by currency, and top specialties.
 - `GET /api/v1/admin/doctors?status=pending|approved|all` lists doctor directory records for review.
 - `PATCH /api/v1/admin/doctors/:doctorId` approves/unverifies a listing or suspends/reactivates its public listing.
 - `GET /api/v1/admin/operators?status=pending|verified|rejected` lists operator applications.
@@ -122,7 +129,7 @@ Never accept the doctor or operator ID from operator-controlled request data; th
 
 For production, use HTTPS and a strong random `JWT_SECRET` (at least 32 bytes). If the frontend and API are on separate hosts, configure `CLIENT_URL` as the exact frontend origin and the OAuth callback as the exact backend URL in Google Cloud Console. The API enables credentialed CORS only for that origin.
 
-Doctor search supports `department` and `location` (case-insensitive partial matching), `minFee`, `maxFee`, `page`, `limit` (1-100), `sortBy` (`name`, `consultationFee`, or `rating`), and `sortOrder` (`asc` or `desc`). Invalid query values return a JSON 400 response. Results include `data` and pagination metadata.
+Doctor search supports `search`, `department`, and `location` (case-insensitive partial matching), `minFee`, `maxFee`, `page`, `limit` (1-100), `sortBy` (`name`, `consultationFee`, or `rating`), and `sortOrder` (`asc` or `desc`). Invalid query values return a JSON 400 response. Results include `data` and pagination metadata.
 
 Example:
 

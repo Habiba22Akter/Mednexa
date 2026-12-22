@@ -35,6 +35,7 @@ export async function createAppointment(req: Request, res: Response) {
       patient,
       req.body?.slotId,
       req.get("origin"),
+      { medicalHistory: req.body?.medicalHistory, symptoms: req.body?.symptoms },
     );
     res.status(201).json({ success: true, ...result });
   } catch (error) {

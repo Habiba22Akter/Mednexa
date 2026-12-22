@@ -24,6 +24,7 @@ export default function LoginForm() {
           password: formData.get("password"),
         }),
       });
+      window.dispatchEvent(new Event("mednexa:auth-updated"));
       toast.success("You are signed in.");
       const requestedPath = new URLSearchParams(window.location.search).get("redirect");
       const destination =

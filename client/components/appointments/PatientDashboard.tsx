@@ -28,6 +28,8 @@ interface AppointmentItem {
   startsAt: string | null;
   status: AppointmentStatus;
   consultationStatus: "pending" | "in_progress" | "completed";
+  prescriptionText: string;
+  consultationNotesText: string;
   feedbackRating: number | null;
   mode: "online" | "in_person";
   amount: number;
@@ -99,6 +101,15 @@ function statusClass(item: AppointmentItem, now: number | null) {
   return "bg-red-50 text-red-800";
 }
 
+function downloadRecord(title: string, text: string, appointmentId: string) {
+  const url = URL.createObjectURL(new Blob([`${title}\n\n${text}`], { type: "text/plain;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${title.toLowerCase().replaceAll(" ", "-")}-${appointmentId}.txt`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 function AppointmentCard({
   item,
   now,
@@ -138,6 +149,12 @@ function AppointmentCard({
           </button>
         )}
       </div>
+      {(item.prescriptionText || item.consultationNotesText) && (
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+          {item.prescriptionText && <button type="button" onClick={() => downloadRecord("Prescription", item.prescriptionText, item.id)} className="rounded-lg border border-teal-200 px-3 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-50">Download prescription</button>}
+          {item.consultationNotesText && <button type="button" onClick={() => downloadRecord("Consultation notes", item.consultationNotesText, item.id)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download consultation notes</button>}
+        </div>
+      )}
     </article>
   );
 }

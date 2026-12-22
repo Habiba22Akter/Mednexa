@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, MapPin, Search, Star } from "lucide-react";
+import { BadgeCheck, MapPin, Star } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 
 interface Doctor {
@@ -38,13 +38,55 @@ interface DoctorsResponse {
   };
 }
 
+interface DoctorFilterOptionsResponse {
+  success: boolean;
+  data: { departments: string[]; locations: string[] };
+}
+
+type SortOption = "rating_desc" | "fee_asc" | "fee_desc" | "name_asc";
+
+function buildDirectoryQuery(
+  search: string,
+  department: string,
+  location: string,
+  sortOption: SortOption,
+) {
+  const params = new URLSearchParams();
+  if (search.trim()) params.set("search", search.trim());
+  if (department) params.set("department", department);
+  if (location) params.set("location", location);
+  const [sortBy, sortOrder] =
+    sortOption === "fee_asc"
+      ? ["consultationFee", "asc"]
+      : sortOption === "fee_desc"
+        ? ["consultationFee", "desc"]
+        : sortOption === "name_asc"
+          ? ["name", "asc"]
+          : ["rating", "desc"];
+  params.set("sortBy", sortBy);
+  params.set("sortOrder", sortOrder);
+  return params.toString();
+}
+
 export default function DoctorDirectory({ initialQuery }: { initialQuery: string }) {
   const initialParams = new URLSearchParams(initialQuery);
+  const [searchTerm, setSearchTerm] = useState(initialParams.get("search") ?? "");
   const [department, setDepartment] = useState(initialParams.get("department") ?? "");
   const [location, setLocation] = useState(initialParams.get("location") ?? "");
-  const [minFee, setMinFee] = useState(initialParams.get("minFee") ?? "");
-  const [maxFee, setMaxFee] = useState(initialParams.get("maxFee") ?? "");
+  const initialSortBy = initialParams.get("sortBy");
+  const initialSortOrder = initialParams.get("sortOrder");
+  const [sortOption, setSortOption] = useState<SortOption>(
+    initialSortBy === "consultationFee" && initialSortOrder === "asc"
+      ? "fee_asc"
+      : initialSortBy === "consultationFee" && initialSortOrder === "desc"
+        ? "fee_desc"
+        : initialSortBy === "name"
+          ? "name_asc"
+          : "rating_desc",
+  );
   const [query, setQuery] = useState(initialQuery);
+  const [availableDepartments, setAvailableDepartments] = useState(departments);
+  const [availableLocations, setAvailableLocations] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [totalPages, setTotalPages] = useState(0);
@@ -54,11 +96,35 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
 
   useEffect(() => {
     let active = true;
+    apiRequest<DoctorFilterOptionsResponse>("/v1/doctors/filters")
+      .then((response) => {
+        if (!active) return;
+        if (response.data.departments.length > 0) setAvailableDepartments(response.data.departments);
+        setAvailableLocations(response.data.locations);
+      })
+      .catch(() => {
+        // The directory still works with its built-in department options if this request fails.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setQuery(buildDirectoryQuery(searchTerm, department, location, sortOption));
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm, department, location, sortOption]);
+
+  useEffect(() => {
+    let active = true;
     const params = new URLSearchParams(query);
     params.set("page", String(page));
     params.set("limit", "9");
-    params.set("sortBy", "rating");
-    params.set("sortOrder", "desc");
+    if (!params.has("sortBy")) params.set("sortBy", "rating");
+    if (!params.has("sortOrder")) params.set("sortOrder", "desc");
 
     apiRequest<DoctorsResponse>(`/v1/doctors?${params.toString()}`)
       .then((response) => {
@@ -81,73 +147,80 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
     };
   }, [page, query]);
 
-  function handleSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const params = new URLSearchParams();
-    if (department.trim()) params.set("department", department.trim());
-    if (location.trim()) params.set("location", location.trim());
-    if (minFee) params.set("minFee", minFee);
-    if (maxFee) params.set("maxFee", maxFee);
+  function updateFilter(change: { department?: string; location?: string; sortOption?: SortOption }) {
+    const nextDepartment = change.department ?? department;
+    const nextLocation = change.location ?? location;
+    const nextSortOption = change.sortOption ?? sortOption;
+    if (change.department !== undefined) setDepartment(nextDepartment);
+    if (change.location !== undefined) setLocation(nextLocation);
+    if (change.sortOption !== undefined) setSortOption(nextSortOption);
+    setQuery(buildDirectoryQuery(searchTerm, nextDepartment, nextLocation, nextSortOption));
     setPage(1);
     setStatus("loading");
     setErrorMessage("");
-    setQuery(params.toString());
   }
+
+  const visibleDoctors = doctors.filter((doctor) => {
+    const normalizedSearch = searchTerm.trim().toLocaleLowerCase();
+    return (
+      (!department || doctor.department.toLocaleLowerCase() === department.toLocaleLowerCase()) &&
+      (!location || doctor.location.toLocaleLowerCase().includes(location.toLocaleLowerCase())) &&
+      (!normalizedSearch ||
+        [doctor.name, doctor.department, doctor.location]
+          .some((value) => value.toLocaleLowerCase().includes(normalizedSearch)))
+    );
+  });
 
   return (
     <>
-      <form
-        onSubmit={handleSearch}
-        className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[1.3fr_1.2fr_1fr_1fr_auto]"
-      >
-        <label className="sr-only" htmlFor="department">Department</label>
+      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-3">
+        <label className="sr-only" htmlFor="doctor-search">Search specialists</label>
         <input
-          id="department"
-          list="doctor-departments"
-          value={department}
-          onChange={(event) => setDepartment(event.target.value)}
-          placeholder="All departments"
-          className="min-w-0 rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+          id="doctor-search"
+          type="search"
+          value={searchTerm}
+          onChange={(event) => {
+            setSearchTerm(event.target.value);
+            setPage(1);
+            setStatus("loading");
+          }}
+          placeholder="Search by specialist, department, or area"
+          className="min-w-0 rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100 sm:col-span-2 lg:col-span-3"
         />
-        <datalist id="doctor-departments">
-          {departments.map((name) => <option key={name} value={name} />)}
-        </datalist>
+        <label className="sr-only" htmlFor="department">Department</label>
+        <select
+          id="department"
+          value={department}
+          onChange={(event) => updateFilter({ department: event.target.value })}
+          className="min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+        >
+          <option value="">All departments</option>
+          {availableDepartments.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
         <label className="sr-only" htmlFor="location">Location</label>
-        <input
+        <select
           id="location"
           value={location}
-          onChange={(event) => setLocation(event.target.value)}
-          placeholder="City or location"
-          className="min-w-0 rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-        />
-        <label className="sr-only" htmlFor="min-fee">Minimum consultation fee</label>
-        <input
-          id="min-fee"
-          type="number"
-          min="0"
-          value={minFee}
-          onChange={(event) => setMinFee(event.target.value)}
-          placeholder="Min fee"
-          className="min-w-0 rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-        />
-        <label className="sr-only" htmlFor="max-fee">Maximum consultation fee</label>
-        <input
-          id="max-fee"
-          type="number"
-          min="0"
-          value={maxFee}
-          onChange={(event) => setMaxFee(event.target.value)}
-          placeholder="Max fee"
-          className="min-w-0 rounded-lg border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
-        />
-        <button
-          type="submit"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-teal-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
+          onChange={(event) => updateFilter({ location: event.target.value })}
+          className="min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
         >
-          <Search aria-hidden="true" size={17} />
-          Search
-        </button>
-      </form>
+          <option value="">All areas</option>
+          {availableLocations.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <label className="sr-only" htmlFor="fee-sort">Sort specialists</label>
+        <select
+          id="fee-sort"
+          value={sortOption}
+          onChange={(event) => updateFilter({ sortOption: event.target.value as SortOption })}
+          className="min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm outline-none transition focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+        >
+          <option value="rating_desc">Top rated</option>
+          <option value="fee_asc">Fee: low to high</option>
+          <option value="fee_desc">Fee: high to low</option>
+          <option value="name_asc">Name: A to Z</option>
+        </select>
+        <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-3">Results update automatically when you change a filter.</p>
+      </div>
 
       <section aria-live="polite" className="mt-8">
         {status === "loading" && (
@@ -164,7 +237,7 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
             </p>
           </div>
         )}
-        {status === "ready" && doctors.length === 0 && (
+        {status === "ready" && visibleDoctors.length === 0 && (
           <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
             <h2 className="text-lg font-semibold text-slate-900">No specialists found</h2>
             <p className="mt-2 text-sm text-slate-600">
@@ -172,13 +245,13 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
             </p>
           </div>
         )}
-        {status === "ready" && doctors.length > 0 && (
+        {status === "ready" && visibleDoctors.length > 0 && (
           <>
             <p className="mb-4 text-sm text-slate-600">
-              Showing {doctors.length} of {totalDoctors} specialists
+              Showing {visibleDoctors.length} of {totalDoctors} specialists
             </p>
             <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {doctors.map((doctor, index) => (
+              {visibleDoctors.map((doctor, index) => (
                 <article
                   key={doctor.id || `${doctor.name}-${doctor.department}-${index}`}
                   className="flex min-h-56 flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
@@ -189,12 +262,7 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
                     {doctor.isVerified && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                         <BadgeCheck aria-hidden="true" size={14} />
-                        {doctor.isDemo ? "Demo verified" : "Verified"}
-                      </span>
-                    )}
-                    {doctor.isDemo && (
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                        Demo profile
+                        {doctor.isDemo ? "Sample listing" : "Verified"}
                       </span>
                     )}
                   </div>
@@ -227,7 +295,7 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
                     </Link>
                   ) : (
                     <p className="mt-4 rounded-lg bg-slate-50 px-4 py-2.5 text-center text-xs text-slate-600">
-                      {doctor.isDemo ? "Demo profile" : "Booking is unavailable until this provider is verified."}
+                      {doctor.isDemo ? "Sample listing" : "Booking is unavailable until this provider is verified."}
                     </p>
                   )}
                 </article>

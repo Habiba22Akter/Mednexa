@@ -13,6 +13,7 @@ import {
   listDoctorSlots,
   markInPersonPaymentReceived,
   updateDoctorAppointmentAttendance,
+  updateOperatorClinicalRecord,
   updateDoctorAppointmentProgress,
   updateDoctorSlot,
   type AttendanceStatus,
@@ -59,7 +60,7 @@ function slotResponse(slot: AvailabilitySlot & { _id: ObjectId }, doctor: Doctor
     clinicAffiliation: doctor.clinicAffiliation ?? doctor.location,
     startsAt: slot.startsAt.toISOString(),
     endsAt: slot.endsAt.toISOString(),
-    consultationFee: slot.consultationFee ?? doctor.consultationFee,
+    consultationFee: doctor.consultationFee,
     currency: (doctor.currency ?? "bdt").toUpperCase(),
     mode: slot.mode ?? "online",
     status: slot.status,
@@ -67,7 +68,7 @@ function slotResponse(slot: AvailabilitySlot & { _id: ObjectId }, doctor: Doctor
   };
 }
 
-function readSlotInput(body: unknown) {
+function readSlotInput(body: unknown, profileFee: number) {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new AuthRequestError("Slot details must be sent as a JSON object.", 400);
   }
@@ -101,19 +102,13 @@ function readSlotInput(body: unknown) {
     );
   }
 
-  const consultationFee =
-    typeof input.consultationFee === "number"
-      ? input.consultationFee
-      : typeof input.consultationFee === "string"
-        ? Number(input.consultationFee)
-        : Number.NaN;
   if (
-    !Number.isFinite(consultationFee) ||
-    consultationFee <= 0 ||
-    consultationFee > 1_000_000 ||
-    Math.abs(consultationFee * 100 - Math.round(consultationFee * 100)) > 1e-8
+    !Number.isFinite(profileFee) ||
+    profileFee <= 0 ||
+    profileFee > 1_000_000 ||
+    Math.abs(profileFee * 100 - Math.round(profileFee * 100)) > 1e-8
   ) {
-    throw new AuthRequestError("Enter a valid consultation fee with up to two decimal places.", 400);
+    throw new AuthRequestError("The linked doctor profile has an invalid consultation fee.", 409);
   }
 
   if (input.mode !== "online" && input.mode !== "in_person") {
@@ -126,7 +121,7 @@ function readSlotInput(body: unknown) {
   return {
     startsAt,
     endsAt,
-    consultationFee,
+    consultationFee: profileFee,
     mode: input.mode as SlotMode,
     occupancyKeys,
   };
@@ -173,7 +168,7 @@ export async function getOperatorSlots(operator: PublicAuthAccount) {
 
 export async function createOperatorSlot(operator: PublicAuthAccount, body: unknown) {
   const doctor = await getOperatorDoctor(operator);
-  const input = readSlotInput(body);
+  const input = readSlotInput(body, doctor.consultationFee);
   await assertNoOverlap(doctor._id, input.startsAt, input.endsAt);
 
   try {
@@ -200,7 +195,7 @@ export async function editOperatorSlot(
   if (!ObjectId.isValid(slotIdValue)) throw new AuthRequestError("A valid slot ID is required.", 400);
   const doctor = await getOperatorDoctor(operator);
   const slotId = new ObjectId(slotIdValue);
-  const input = readSlotInput(body);
+  const input = readSlotInput(body, doctor.consultationFee);
   await assertNoOverlap(doctor._id, input.startsAt, input.endsAt, slotId);
 
   try {
@@ -265,9 +260,44 @@ export async function getOperatorQueue(operator: PublicAuthAccount) {
         amount: appointment.amount,
         currency: appointment.currency.toUpperCase(),
         feedbackRating: appointment.feedbackRating ?? null,
+        patientMedicalHistory: appointment.patientMedicalHistory ?? "",
+        patientSymptoms: appointment.patientSymptoms ?? "",
+        prescriptionText: appointment.prescriptionText ?? "",
+        consultationNotesText: appointment.consultationNotesText ?? "",
       };
     }),
   );
+}
+
+export async function saveOperatorClinicalRecord(
+  operator: PublicAuthAccount,
+  appointmentIdValue: string,
+  input: unknown,
+) {
+  const appointmentId = appointmentIdFrom(appointmentIdValue);
+  const doctor = await getOperatorDoctor(operator);
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new AuthRequestError("Clinical record fields are required.", 400);
+  }
+  const values = input as Record<string, unknown>;
+  const prescriptionText = values.prescriptionText;
+  const consultationNotesText = values.consultationNotesText;
+  if (typeof prescriptionText !== "string" || typeof consultationNotesText !== "string") {
+    throw new AuthRequestError("Prescription and consultation notes must be text.", 400);
+  }
+  if (prescriptionText.length > 5000 || consultationNotesText.length > 10000) {
+    throw new AuthRequestError("Prescription must be at most 5,000 characters and notes at most 10,000 characters.", 400);
+  }
+  const result = await updateOperatorClinicalRecord(appointmentId, doctor._id, {
+    prescriptionText: prescriptionText.trim(),
+    consultationNotesText: consultationNotesText.trim(),
+  });
+  if (result.matchedCount !== 1) {
+    const appointment = await findDoctorAppointment(appointmentId, doctor._id);
+    if (!appointment) throw new AuthRequestError("Appointment was not found.", 404);
+    throw new AuthRequestError("Clinical records can be saved after the consultation starts.", 409);
+  }
+  return { id: appointmentId.toHexString(), prescriptionText: prescriptionText.trim(), consultationNotesText: consultationNotesText.trim() };
 }
 
 function appointmentIdFrom(value: string) {

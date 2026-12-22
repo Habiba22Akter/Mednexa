@@ -64,6 +64,8 @@ export default function BookingFlow() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [medicalHistory, setMedicalHistory] = useState("");
+  const [symptoms, setSymptoms] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -126,7 +128,7 @@ export default function BookingFlow() {
       const response = await apiRequest<CheckoutResponse>("/v1/appointments", {
         method: "POST",
         credentials: "include",
-        body: JSON.stringify({ slotId: selectedSlot }),
+        body: JSON.stringify({ slotId: selectedSlot, medicalHistory, symptoms }),
       });
       if (response.paymentRequired && response.checkoutUrl) {
         window.location.assign(response.checkoutUrl);
@@ -156,6 +158,9 @@ export default function BookingFlow() {
     chosenSlot?.mode === "in_person" || checkoutEnabled;
   return (
     <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+      <p className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600 lg:col-span-2">
+        Portfolio preview: provider details and appointment times shown here are illustrative.
+      </p>
       <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex items-start gap-4">
           <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-50 text-xl font-bold text-teal-800">
@@ -166,9 +171,9 @@ export default function BookingFlow() {
           <div>
             <h2 className="text-xl font-bold text-slate-950">{doctor.name}</h2>
             <p className="mt-1 text-sm font-medium text-teal-700">{doctor.department}</p>
-            {doctor.isVerified && (
+            {doctor.isVerified && !doctor.isDemo && (
               <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                <BadgeCheck aria-hidden="true" size={14} /> {doctor.isDemo ? "Demo verified profile" : "Verified"}
+                <BadgeCheck aria-hidden="true" size={14} /> Verified
               </span>
             )}
           </div>
@@ -179,7 +184,7 @@ export default function BookingFlow() {
         {typeof doctor.rating === "number" && (
           <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
             <Star aria-hidden="true" size={16} className="fill-amber-400 text-amber-400" />
-            {doctor.rating.toFixed(1)} {doctor.isDemo ? "(demo rating)" : ""}
+            {doctor.rating.toFixed(1)}
           </p>
         )}
         <p className="mt-5 border-t border-slate-100 pt-4 text-lg font-bold text-slate-900">
@@ -190,11 +195,6 @@ export default function BookingFlow() {
           }).format(doctor.consultationFee)}{" "}
           <span className="text-sm font-normal text-slate-500">/ consultation</span>
         </p>
-        {doctor.isDemo && (
-          <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900">
-            Fictional demo specialist and price; not a real medical provider or offer.
-          </p>
-        )}
       </article>
 
       <form onSubmit={startCheckout} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -235,10 +235,23 @@ export default function BookingFlow() {
                       currency: slot.currency.toUpperCase(),
                     }).format((slot.consultationFee ?? doctor.consultationFee))}
                   </span>
-                  {slot.isDemo && <span className="ml-2 text-xs font-normal text-slate-500">Demo availability</span>}
                 </span>
               </label>
             ))}
+          </fieldset>
+        )}
+        {user?.role === "patient" && (
+          <fieldset className="mt-5 space-y-3 rounded-xl border border-slate-200 p-4">
+            <legend className="px-1 text-sm font-semibold text-slate-900">Optional information for the specialist</legend>
+            <p className="text-xs leading-5 text-slate-600">Only the operator linked to this specialist can view these details. Share only information relevant to this appointment.</p>
+            <label className="block text-sm font-medium text-slate-700">
+              Relevant medical history
+              <textarea value={medicalHistory} onChange={(event) => setMedicalHistory(event.target.value)} maxLength={5000} rows={3} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900" placeholder="Conditions, allergies, or medicines the specialist should know about" />
+            </label>
+            <label className="block text-sm font-medium text-slate-700">
+              Current symptoms
+              <textarea value={symptoms} onChange={(event) => setSymptoms(event.target.value)} maxLength={5000} rows={3} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900" placeholder="Describe what you would like to discuss" />
+            </label>
           </fieldset>
         )}
         {user && user.role !== "patient" && (

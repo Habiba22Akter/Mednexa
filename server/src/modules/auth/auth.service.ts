@@ -5,6 +5,7 @@ import { MongoServerError, type WithId } from "mongodb";
 import type { Request } from "express";
 import {
   createPasswordAccount,
+  clearAuthAccountProfileImage,
   findAuthAccountByEmail,
   findAuthAccountById,
   updateAuthAccountProfile,
@@ -285,6 +286,12 @@ export async function updateProfile(accountId: string, input: unknown): Promise<
 
 export async function saveProfileImage(accountId: string, profileImageUrl: string) {
   const account = await updateAuthAccountProfileImage(accountId, profileImageUrl);
+  if (!account) throw new AuthRequestError("Account could not be found.", 404);
+  return account;
+}
+
+export async function removeProfileImage(accountId: string) {
+  const account = await clearAuthAccountProfileImage(accountId);
   if (!account) throw new AuthRequestError("Account could not be found.", 404);
   return account;
 }

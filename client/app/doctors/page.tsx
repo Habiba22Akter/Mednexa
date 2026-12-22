@@ -14,14 +14,15 @@ type DoctorsPageProps = {
 async function DoctorSearchSection({ searchParams }: DoctorsPageProps) {
   const params = await searchParams;
   const initialParams = new URLSearchParams();
-  for (const key of ["department", "location", "minFee", "maxFee"]) {
+  for (const key of ["search", "department", "location", "minFee", "maxFee", "sortBy", "sortOrder"]) {
     const value = params[key];
     if (typeof value === "string" && value.trim()) {
       initialParams.set(key, value);
     }
   }
 
-  return <DoctorDirectory initialQuery={initialParams.toString()} />;
+  const initialQuery = initialParams.toString();
+  return <DoctorDirectory key={initialQuery} initialQuery={initialQuery} />;
 }
 
 export default function DoctorsPage({ searchParams }: DoctorsPageProps) {
@@ -36,6 +37,9 @@ export default function DoctorsPage({ searchParams }: DoctorsPageProps) {
         </h1>
         <p className="mt-4 max-w-2xl leading-7 text-slate-600">
           Search available doctor listings by specialty, location, and consultation fee.
+        </p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+          Sample provider profiles, fees, ratings, and availability are illustrative portfolio content.
         </p>
         <div className="mt-8">
           <Suspense

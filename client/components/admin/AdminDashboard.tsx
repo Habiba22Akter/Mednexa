@@ -36,6 +36,7 @@ interface AdminOverview {
   suspendedDoctorListings: number;
   totalAppointments: number;
   activeAppointments: number;
+  appointmentStatuses: Record<string, number>;
   revenue: Array<{ currency: string; amount: number; count: number }>;
   topSpecialties: Array<{ specialty: string; appointments: number }>;
 }
@@ -133,6 +134,14 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [busyAction, setBusyAction] = useState("");
   const [selectedDoctors, setSelectedDoctors] = useState<Record<string, string>>({});
+  const [doctorSearch, setDoctorSearch] = useState("");
+  const [doctorStatusFilter, setDoctorStatusFilter] = useState("pending");
+  const [doctorDepartmentFilter, setDoctorDepartmentFilter] = useState("all");
+  const [doctorLocationFilter, setDoctorLocationFilter] = useState("all");
+  const [operatorSearch, setOperatorSearch] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  const [transactionSearch, setTransactionSearch] = useState("");
+  const [transactionStatusFilter, setTransactionStatusFilter] = useState("all");
 
   const loadDashboard = useCallback(async (refresh = false) => {
     setError("");
@@ -147,7 +156,7 @@ export default function AdminDashboard() {
             { credentials: "include" },
           ),
           apiRequest<ApiData<PageResult<DoctorListing>>>(
-            "/v1/admin/doctors?status=approved&limit=100",
+            "/v1/admin/doctors?status=all&limit=100",
             { credentials: "include" },
           ),
           apiRequest<ApiData<PageResult<OperatorApplication>>>(
@@ -264,7 +273,7 @@ export default function AdminDashboard() {
     }
   }
 
-  async function loadDoctorPage(status: "pending" | "approved", page: number) {
+  async function loadDoctorPage(status: "pending" | "all", page: number) {
     if (!state) return;
     const key = status === "pending" ? "pendingDoctors" : "allDoctors";
     setBusyAction(key);
@@ -338,6 +347,34 @@ export default function AdminDashboard() {
   const linkableDoctors = state.allDoctors.data.filter(
     (doctor) => doctor.isVerified && !doctor.isSuspended,
   );
+  const normalizedDoctorSearch = doctorSearch.trim().toLowerCase();
+  const doctorDepartments = [...new Set(state.allDoctors.data.map((doctor) => doctor.department))].sort();
+  const doctorLocations = [...new Set(state.allDoctors.data.map((doctor) => doctor.location))].sort();
+  const visibleManagedDoctors = state.allDoctors.data.filter((doctor) => {
+    const statusMatches = doctorStatusFilter === "all"
+      || (doctorStatusFilter === "pending" && !doctor.isVerified && !doctor.isSuspended)
+      || (doctorStatusFilter === "verified" && doctor.isVerified && !doctor.isSuspended)
+      || (doctorStatusFilter === "suspended" && doctor.isSuspended);
+    const searchMatches = `${doctor.name} ${doctor.department} ${doctor.location} ${doctor.clinicAffiliation ?? ""}`
+      .toLowerCase().includes(normalizedDoctorSearch);
+    const departmentMatches = doctorDepartmentFilter === "all" || doctor.department === doctorDepartmentFilter;
+    const locationMatches = doctorLocationFilter === "all" || doctor.location === doctorLocationFilter;
+    return statusMatches && departmentMatches && locationMatches && searchMatches;
+  });
+  const visibleOperators = state.pendingOperators.data.filter((operator) =>
+    `${operator.name} ${operator.email} ${operator.phoneNumber ?? ""} ${operator.linkedDoctor?.name ?? ""}`
+      .toLowerCase().includes(operatorSearch.trim().toLowerCase()),
+  );
+  const visibleUsers = state.users.data.filter((user) =>
+    `${user.name} ${user.email} ${user.role} ${user.operatorStatus ?? ""}`
+      .toLowerCase().includes(userSearch.trim().toLowerCase()),
+  );
+  const visibleTransactions = state.audit.data.filter((transaction) => {
+    const statusMatches = transactionStatusFilter === "all" || transaction.status === transactionStatusFilter;
+    const searchMatches = `${transaction.patient} ${transaction.doctor} ${transaction.provider} ${transaction.status} ${transaction.paymentReference ?? ""}`
+      .toLowerCase().includes(transactionSearch.trim().toLowerCase());
+    return statusMatches && searchMatches;
+  });
 
   return (
     <div className="space-y-10">
@@ -371,7 +408,7 @@ export default function AdminDashboard() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Metric icon={<Users aria-hidden="true" />} label="Total users" value={state.overview.totalUsers.toLocaleString()} detail={`${state.overview.usersByRole.patient} patients · ${state.overview.usersByRole.operator} operators`} />
           <Metric icon={<BadgeCheck aria-hidden="true" />} label="Doctor listings" value={state.overview.totalDoctorListings.toLocaleString()} detail={`${state.overview.verifiedDoctorListings} verified · ${state.overview.suspendedDoctorListings} suspended`} />
-          <Metric icon={<ClipboardCheck aria-hidden="true" />} label="Active appointments" value={state.overview.activeAppointments.toLocaleString()} detail={`${state.overview.totalAppointments} total records`} />
+          <Metric icon={<ClipboardCheck aria-hidden="true" />} label="Active appointments" value={state.overview.activeAppointments.toLocaleString()} detail={`${state.overview.totalAppointments} total appointments`} />
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
               <CircleDollarSign aria-hidden="true" size={18} />
@@ -384,6 +421,19 @@ export default function AdminDashboard() {
               </p>
             )) : <p className="mt-2 text-xl font-bold text-slate-950">No paid appointments</p>}
           </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" aria-label="Appointment and payment status counts">
+          <span className="mr-1 self-center text-sm font-semibold text-slate-800">Appointment / payment status:</span>
+          {Object.entries({
+            "Pending payment": state.overview.appointmentStatuses.pending_payment ?? 0,
+            "Paid / confirmed": state.overview.appointmentStatuses.confirmed ?? 0,
+            "Payment failed": state.overview.appointmentStatuses.payment_failed ?? 0,
+            "Cancelled": state.overview.appointmentStatuses.cancelled ?? 0,
+            "In-person unpaid": state.overview.appointmentStatuses.in_person_unpaid ?? 0,
+            "In-person paid": state.overview.appointmentStatuses.in_person_paid ?? 0,
+          }).map(([label, count]) => (
+            <span key={label} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">{label}: {count}</span>
+          ))}
         </div>
         <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h3 className="flex items-center gap-2 font-bold text-slate-900">
@@ -402,44 +452,38 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      <section aria-labelledby="doctor-review-heading">
-        <div className="mb-4">
-          <h2 id="doctor-review-heading" className="text-2xl font-bold text-slate-950">Doctor verification &amp; management</h2>
-          <p className="mt-1 text-sm text-slate-600">Approve directory listings, manage verification badges, and suspend/reactivate listings.</p>
+      <section aria-labelledby="doctor-management-heading">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="doctor-management-heading" className="text-2xl font-bold text-slate-950">Doctor verification &amp; management</h2>
+            <p className="mt-1 text-sm text-slate-600">{state.pendingDoctors.pagination.total} pending · {state.overview.verifiedDoctorListings} verified · {state.overview.suspendedDoctorListings} suspended</p>
+          </div>
         </div>
         <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
           <FileWarning aria-hidden="true" className="mt-0.5 shrink-0" size={18} />
-          <p>License documents and certificates are not collected or stored in this version. These applications cannot be treated as credential-verified; review documents through your approved process before enabling a listing.</p>
+          <p>License documents and certificates are not collected or stored in this version. Review credentials independently before enabling a listing.</p>
         </div>
-        {state.pendingDoctors.data.length ? (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <SearchInput label="Search name, clinic, department, or area" value={doctorSearch} onChange={setDoctorSearch} />
+          <label className="text-sm font-medium text-slate-700">Department
+            <select value={doctorDepartmentFilter} onChange={(event) => setDoctorDepartmentFilter(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5">
+              <option value="all">All departments</option>{doctorDepartments.map((department) => <option key={department} value={department}>{department}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-medium text-slate-700">Area
+            <select value={doctorLocationFilter} onChange={(event) => setDoctorLocationFilter(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5">
+              <option value="all">All areas</option>{doctorLocations.map((location) => <option key={location} value={location}>{location}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-medium text-slate-700">Status
+            <select value={doctorStatusFilter} onChange={(event) => setDoctorStatusFilter(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5">
+              <option value="all">All statuses</option><option value="pending">Pending</option><option value="verified">Verified and active</option><option value="suspended">Suspended</option>
+            </select>
+          </label>
+        </div>
+        {visibleManagedDoctors.length ? (
           <div className="grid gap-4 lg:grid-cols-2">
-            {state.pendingDoctors.data.map((doctor) => (
-              <DoctorReviewCard
-                key={doctor.id}
-                doctor={doctor}
-                busy={busyAction === doctor.id}
-                onAction={setDoctorState}
-              />
-            ))}
-          </div>
-        ) : <EmptyState>No pending doctor listings.</EmptyState>}
-        <Pagination
-          page={state.pendingDoctors.pagination.page}
-          totalPages={state.pendingDoctors.pagination.totalPages}
-          busy={busyAction === "pendingDoctors"}
-          onPage={(page) => void loadDoctorPage("pending", page)}
-        />
-      </section>
-
-      <section aria-labelledby="doctor-management-heading">
-        <h2 id="doctor-management-heading" className="mb-4 text-2xl font-bold text-slate-950">
-          Active and suspended listings
-        </h2>
-        {state.allDoctors.data.filter((doctor) => doctor.isVerified || doctor.isSuspended).length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {state.allDoctors.data
-              .filter((doctor) => doctor.isVerified || doctor.isSuspended)
-              .map((doctor) => (
+            {visibleManagedDoctors.map((doctor) => (
                 <DoctorReviewCard
                   key={doctor.id}
                   doctor={doctor}
@@ -448,24 +492,25 @@ export default function AdminDashboard() {
                 />
               ))}
           </div>
-        ) : <EmptyState>No verified or suspended listings to manage.</EmptyState>}
+        ) : <EmptyState>No doctor listings match these filters.</EmptyState>}
         <Pagination
           page={state.allDoctors.pagination.page}
           totalPages={state.allDoctors.pagination.totalPages}
           busy={busyAction === "allDoctors"}
-          onPage={(page) => void loadDoctorPage("approved", page)}
+          onPage={(page) => void loadDoctorPage("all", page)}
         />
       </section>
 
       <section aria-labelledby="operator-review-heading">
         <h2 id="operator-review-heading" className="mb-4 text-2xl font-bold text-slate-950">Pending specialist applications</h2>
+        <div className="mb-4"><SearchInput label="Search pending operators" value={operatorSearch} onChange={setOperatorSearch} /></div>
         <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
           <FileWarning aria-hidden="true" className="mt-0.5 shrink-0" size={18} />
           <p>Operator applications currently include account/profile details only. No license uploads are present. Verify credentials independently, approve the doctor listing, then link it here to enable the operator dashboard.</p>
         </div>
-        {state.pendingOperators.data.length ? (
+        {visibleOperators.length ? (
           <div className="grid gap-4 lg:grid-cols-2">
-            {state.pendingOperators.data.map((application) => (
+            {visibleOperators.map((application) => (
               <article key={application.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -524,7 +569,7 @@ export default function AdminDashboard() {
               </article>
             ))}
           </div>
-        ) : <EmptyState>No pending operator applications.</EmptyState>}
+        ) : <EmptyState>{operatorSearch ? "No pending operator applications match your search." : "No pending operator applications."}</EmptyState>}
         <Pagination
           page={state.pendingOperators.pagination.page}
           totalPages={state.pendingOperators.pagination.totalPages}
@@ -535,6 +580,7 @@ export default function AdminDashboard() {
 
       <section aria-labelledby="users-heading">
         <h2 id="users-heading" className="mb-4 text-2xl font-bold text-slate-950">User roles</h2>
+        <div className="mb-4"><SearchInput label="Search users by name, email, role, or operator status" value={userSearch} onChange={setUserSearch} /></div>
         <p className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-950">
           Admin accounts are intentionally read-only here. Provision or change admin access through trusted database administration. Changing a verified operator to patient removes their doctor link and un-verifies that listing.
         </p>
@@ -544,9 +590,10 @@ export default function AdminDashboard() {
               <tr><th className="px-4 py-3">User</th><th className="px-4 py-3">Current role</th><th className="px-4 py-3">Operator status</th><th className="px-4 py-3">Joined</th><th className="px-4 py-3">Change role</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {state.users.data.map((user) => (
+              {visibleUsers.map((user) => (
                 <UserRow key={user.id} user={user} busy={busyAction === user.id} onRoleChange={changeUserRole} />
               ))}
+              {visibleUsers.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-600">No users match your search.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -561,13 +608,21 @@ export default function AdminDashboard() {
       <section aria-labelledby="transactions-heading">
         <h2 id="transactions-heading" className="mb-2 text-2xl font-bold text-slate-950">Transaction audit</h2>
         <p className="mb-4 text-sm text-slate-600">Audit view of persisted appointment payment records. No SSLCommerz provider is configured; online records are Mednexa Stripe sessions and in-person records are operator-entered clinic payments.</p>
+        <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+          <SearchInput label="Search appointments and payments" value={transactionSearch} onChange={setTransactionSearch} />
+          <label className="text-sm font-medium text-slate-700">Payment / appointment status
+            <select value={transactionStatusFilter} onChange={(event) => setTransactionStatusFilter(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+              <option value="all">All statuses</option><option value="pending_payment">Pending payment</option><option value="confirmed">Paid / confirmed</option><option value="payment_failed">Payment failed</option><option value="cancelled">Cancelled</option><option value="in_person_unpaid">Unpaid in person</option><option value="in_person_paid">Paid in person</option>
+            </select>
+          </label>
+        </div>
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
               <tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Patient</th><th className="px-4 py-3">Specialist</th><th className="px-4 py-3">Provider</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Reference</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {state.audit.data.map((transaction) => (
+              {visibleTransactions.map((transaction) => (
                 <tr key={transaction.id}>
                   <td className="whitespace-nowrap px-4 py-3 text-slate-700">{formatDate(transaction.createdAt)}</td>
                   <td className="px-4 py-3 font-medium text-slate-900">{transaction.patient}</td>
@@ -578,8 +633,8 @@ export default function AdminDashboard() {
                   <td className="max-w-40 truncate px-4 py-3 text-xs text-slate-600" title={transaction.paymentReference ?? "No provider reference"}>{transaction.paymentReference ?? (transaction.paidBy ? `Clinic operator ${transaction.paidBy}` : "—")}</td>
                 </tr>
               ))}
-              {state.audit.data.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-600">No appointment payment records yet.</td></tr>
+              {visibleTransactions.length === 0 && (
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-600">No appointment or payment records match this search and status.</td></tr>
               )}
             </tbody>
           </table>
@@ -603,6 +658,21 @@ function Metric({ icon, label, value, detail }: { icon: React.ReactNode; label: 
       <p className="mt-3 text-3xl font-bold text-slate-950">{value}</p>
       <p className="mt-1 text-xs text-slate-500">{detail}</p>
     </div>
+  );
+}
+
+function SearchInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="block text-sm font-medium text-slate-700">
+      {label}
+      <input
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="Type to filter results"
+        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+      />
+    </label>
   );
 }
 

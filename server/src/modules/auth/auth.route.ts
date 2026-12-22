@@ -4,6 +4,7 @@ import { rateLimit } from "express-rate-limit";
 import { requireClientOrigin } from "../../middleware/client-origin.middleware.ts";
 import {
   getCurrentSession,
+  deleteCurrentProfileImage,
   handleGoogleCallback,
   login,
   logout,
@@ -50,6 +51,7 @@ authRouter.post(
   express.raw({ type: ["image/jpeg", "image/png", "image/webp"], limit: "5mb" }),
   uploadCurrentProfileImage,
 );
+authRouter.delete("/profile/avatar", requireClientOrigin, requireAuth, deleteCurrentProfileImage);
 authRouter.post("/register", requireClientOrigin, credentialRateLimit, register);
 authRouter.post("/login", requireClientOrigin, credentialRateLimit, login);
 authRouter.post("/google", requireClientOrigin, googleStartRateLimit, startGoogleAuth);

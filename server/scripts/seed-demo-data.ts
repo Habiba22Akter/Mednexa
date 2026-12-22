@@ -2,13 +2,25 @@ import { connectToMongoDB, disconnectFromMongoDB, getDatabase } from "../src/con
 import type { Doctor } from "../src/modules/doctors/doctors.model.ts";
 import type { AvailabilitySlot } from "../src/modules/appointments/appointment.model.ts";
 
-const demoDoctors: Array<Doctor & { demoKey: string }> = [
-  { demoKey: "cardiology", name: "Demo Doctor One", department: "Cardiology", location: "Dhaka", consultationFee: 800, rating: 4.9, isVerified: true, isDemo: true, currency: "bdt" },
-  { demoKey: "neurology", name: "Demo Doctor Two", department: "Neurology", location: "Dhaka", consultationFee: 1000, rating: 4.8, isVerified: true, isDemo: true, currency: "bdt" },
-  { demoKey: "pediatrics", name: "Demo Doctor Three", department: "Pediatrics", location: "Chattogram", consultationFee: 700, rating: 4.7, isVerified: true, isDemo: true, currency: "bdt" },
-  { demoKey: "dermatology", name: "Demo Doctor Four", department: "Dermatology", location: "Dhaka", consultationFee: 900, rating: 4.6, isVerified: true, isDemo: true, currency: "bdt" },
-  { demoKey: "orthopedics", name: "Demo Doctor Five", department: "Orthopedics", location: "Sylhet", consultationFee: 1100, rating: 4.5, isVerified: true, isDemo: true, currency: "bdt" },
-  { demoKey: "general-medicine", name: "Demo Doctor Six", department: "General Medicine", location: "Dhaka", consultationFee: 600, rating: 4.4, isVerified: true, isDemo: true, currency: "bdt" },
+const sampleDoctors: Array<Doctor & { demoKey: string }> = [
+  { demoKey: "cardiology", name: "Dr. Naima Rahman", department: "Cardiology", location: "Uttara, Dhaka", clinicAffiliation: "Mednexa Specialist Centre — Uttara", consultationFee: 1200, rating: 4.8, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "cardiology-dhanmondi", name: "Dr. Farid Hasan", department: "Cardiology", location: "Dhanmondi, Dhaka", clinicAffiliation: "Mednexa Specialist Centre — Dhanmondi", consultationFee: 1400, rating: 4.7, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "cardiology-chattogram", name: "Dr. Sabiha Karim", department: "Cardiology", location: "Panchlaish, Chattogram", clinicAffiliation: "Mednexa Specialist Centre — Chattogram", consultationFee: 1100, rating: 4.6, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "neurology", name: "Dr. Rafiq Mahmud", department: "Neurology", location: "Gulshan, Dhaka", clinicAffiliation: "Mednexa Specialist Centre — Gulshan", consultationFee: 1500, rating: 4.8, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "neurology-sylhet", name: "Dr. Mehnaz Sultana", department: "Neurology", location: "Zindabazar, Sylhet", clinicAffiliation: "Mednexa Specialist Centre — Sylhet", consultationFee: 1300, rating: 4.6, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "neurology-rajshahi", name: "Dr. Ashik Hossain", department: "Neurology", location: "Boalia, Rajshahi", clinicAffiliation: "Mednexa Specialist Centre — Rajshahi", consultationFee: 1200, rating: 4.5, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "pediatrics", name: "Dr. Lamiya Noor", department: "Pediatrics", location: "Mirpur, Dhaka", clinicAffiliation: "Mednexa Child Health Centre — Mirpur", consultationFee: 900, rating: 4.9, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "pediatrics-khulna", name: "Dr. Mahir Islam", department: "Pediatrics", location: "Sonadanga, Khulna", clinicAffiliation: "Mednexa Child Health Centre — Khulna", consultationFee: 800, rating: 4.7, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "pediatrics-chattogram", name: "Dr. Orpa Chowdhury", department: "Pediatrics", location: "Agrabad, Chattogram", clinicAffiliation: "Mednexa Child Health Centre — Agrabad", consultationFee: 950, rating: 4.8, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "dermatology", name: "Dr. Zarin Ahmed", department: "Dermatology", location: "Banani, Dhaka", clinicAffiliation: "Mednexa Skin Centre — Banani", consultationFee: 1100, rating: 4.7, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "dermatology-rajshahi", name: "Dr. Samiha Akter", department: "Dermatology", location: "Shaheb Bazar, Rajshahi", clinicAffiliation: "Mednexa Skin Centre — Rajshahi", consultationFee: 850, rating: 4.6, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "dermatology-sylhet", name: "Dr. Rasheda Islam", department: "Dermatology", location: "Ambarkhana, Sylhet", clinicAffiliation: "Mednexa Skin Centre — Sylhet", consultationFee: 900, rating: 4.5, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "orthopedics", name: "Dr. Anik Sarker", department: "Orthopedics", location: "Dhanmondi, Dhaka", clinicAffiliation: "Mednexa Bone and Joint Centre — Dhanmondi", consultationFee: 1300, rating: 4.8, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "orthopedics-chattogram", name: "Dr. Nabila Yasmin", department: "Orthopedics", location: "Khulshi, Chattogram", clinicAffiliation: "Mednexa Bone and Joint Centre — Khulshi", consultationFee: 1200, rating: 4.7, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "orthopedics-khulna", name: "Dr. Saif Uddin", department: "Orthopedics", location: "Khalishpur, Khulna", clinicAffiliation: "Mednexa Bone and Joint Centre — Khulna", consultationFee: 1000, rating: 4.5, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "general-medicine", name: "Dr. Rehana Kabir", department: "General Medicine", location: "Uttara, Dhaka", clinicAffiliation: "Mednexa Family Health Centre — Uttara", consultationFee: 700, rating: 4.7, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "general-medicine-sylhet", name: "Dr. Tariq Rahman", department: "General Medicine", location: "Subid Bazar, Sylhet", clinicAffiliation: "Mednexa Family Health Centre — Sylhet", consultationFee: 650, rating: 4.6, isVerified: true, isDemo: true, currency: "bdt" },
+  { demoKey: "general-medicine-rajshahi", name: "Dr. Sadia Haque", department: "General Medicine", location: "Laxmipur, Rajshahi", clinicAffiliation: "Mednexa Family Health Centre — Rajshahi", consultationFee: 700, rating: 4.8, isVerified: true, isDemo: true, currency: "bdt" },
 ];
 
 function dhakaDateParts(date: Date) {
@@ -38,10 +50,10 @@ async function seedDemoData() {
   await slotsCollection.createIndex({ doctorId: 1, startsAt: 1 }, { unique: true });
 
   const doctorIds = [];
-  for (const doctor of demoDoctors) {
+  for (const doctor of sampleDoctors) {
     await doctorsCollection.updateOne(
       { demoKey: doctor.demoKey },
-      { $setOnInsert: doctor },
+      { $set: doctor },
       { upsert: true },
     );
     const savedDoctor = await doctorsCollection.findOne({ demoKey: doctor.demoKey });
@@ -81,7 +93,7 @@ async function seedDemoData() {
     }
   }
 
-  console.log(`Seeded ${doctorIds.length} demo doctors and ${insertedSlots} new demo slots.`);
+  console.log(`Prepared ${doctorIds.length} clearly labelled sample specialist profiles and ${insertedSlots} new sample slots.`);
 }
 
 seedDemoData()

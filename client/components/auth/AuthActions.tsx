@@ -66,12 +66,23 @@ export default function AuthActions() {
         });
     }
 
+    function handleProfileUpdated(event: Event) {
+      const updatedUser = (event as CustomEvent<AuthUser>).detail;
+      if (updatedUser && typeof updatedUser.id === "string") {
+        setUser(updatedUser);
+        return;
+      }
+      loadSession();
+    }
+
     loadSession();
-    window.addEventListener("mednexa:profile-updated", loadSession);
+    window.addEventListener("mednexa:profile-updated", handleProfileUpdated);
+    window.addEventListener("mednexa:auth-updated", loadSession);
 
     return () => {
       active = false;
-      window.removeEventListener("mednexa:profile-updated", loadSession);
+      window.removeEventListener("mednexa:profile-updated", handleProfileUpdated);
+      window.removeEventListener("mednexa:auth-updated", loadSession);
     };
   }, []);
 
@@ -230,7 +241,7 @@ export default function AuthActions() {
                 </span>
               </button>
             )}
-            {user.role === "patient" ? (
+            {user.role !== "admin" && (user.role === "patient" ? (
               <Link
                 href="/appointments"
                 role="menuitem"
@@ -242,7 +253,7 @@ export default function AuthActions() {
               </Link>
             ) : user.role === "operator" ? (
               <Link
-                href="/dashboard/operator"
+                href="/dashboard/operator#patient-queue"
                 role="menuitem"
                 onClick={() => setMenuOpen(false)}
                 className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
@@ -263,7 +274,7 @@ export default function AuthActions() {
                   Soon
                 </span>
               </button>
-            )}
+            ))}
             <Link
               href="/profile"
               role="menuitem"

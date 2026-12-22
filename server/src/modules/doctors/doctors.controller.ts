@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import type { WithId } from "mongodb";
-import { findDoctorById, findFeaturedDoctors } from "./doctors.model.ts";
+import { findDoctorById, findFeaturedDoctors, listDoctorFilterOptions } from "./doctors.model.ts";
 import type { Doctor } from "./doctors.model.ts";
 import { DoctorSearchValidationError, searchDoctors } from "./doctors.service.ts";
 
@@ -23,6 +23,11 @@ export async function getDoctors(req: Request, res: Response): Promise<void> {
   });
 }
 
+export async function getDoctorFilterOptions(_req: Request, res: Response): Promise<void> {
+  const data = await listDoctorFilterOptions();
+  res.status(200).json({ success: true, data });
+}
+
 export async function getFeaturedDoctors(req: Request, res: Response): Promise<void> {
   const rawLimit = req.query.limit;
   if (rawLimit !== undefined && typeof rawLimit !== "string") {
@@ -40,7 +45,7 @@ export async function getFeaturedDoctors(req: Request, res: Response): Promise<v
 export async function getDoctor(req: Request, res: Response): Promise<void> {
   const id = req.params.id;
   const doctor = typeof id === "string" ? await findDoctorById(id) : null;
-  if (!doctor || doctor.isSuspended === true) {
+  if (!doctor || doctor.isVerified !== true || doctor.isSuspended === true) {
     res.status(404).json({ success: false, message: "Specialist not found." });
     return;
   }

@@ -50,6 +50,10 @@ interface QueueAppointment {
   amount: number;
   currency: string;
   feedbackRating: number | null;
+  patientMedicalHistory: string;
+  patientSymptoms: string;
+  prescriptionText: string;
+  consultationNotesText: string;
 }
 
 interface Analytics {
@@ -115,6 +119,42 @@ function toDhakaIso(date: string, time: string) {
   return new Date(`${date}T${time}:00+06:00`).toISOString();
 }
 
+function slotDurationMinutes(start: string, end: string) {
+  if (!start || !end) return null;
+  const [startHour, startMinute] = start.split(":").map(Number);
+  const [endHour, endMinute] = end.split(":").map(Number);
+  return endHour * 60 + endMinute - (startHour * 60 + startMinute);
+}
+
+function dhakaDateString(date: Date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Dhaka",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function validateSlotDraft(draft: ScheduleDraft) {
+  if (draft.date) {
+    const today = dhakaDateString(new Date());
+    const lastAllowedDate = new Date(`${today}T00:00:00Z`);
+    lastAllowedDate.setUTCDate(lastAllowedDate.getUTCDate() + 180);
+    const lastAllowed = lastAllowedDate.toISOString().slice(0, 10);
+    if (draft.date < today) return "Choose today or a future date.";
+    if (draft.date > lastAllowed) return "Slots can only be scheduled up to 180 days ahead.";
+    if (draft.date === today && draft.startsAt) {
+      const startsAt = new Date(`${draft.date}T${draft.startsAt}:00+06:00`);
+      if (startsAt <= new Date()) return "Choose a start time that is still in the future.";
+    }
+  }
+
+  const duration = slotDurationMinutes(draft.startsAt, draft.endsAt);
+  if (duration !== null && duration < 15) return "A slot must be at least 15 minutes long.";
+  if (duration !== null && duration > 240) return "A slot cannot be longer than 4 hours. Shorten this time range.";
+  return "";
+}
+
 function formatMoney(amount: number, currency: string) {
   return new Intl.NumberFormat("en", {
     style: "currency",
@@ -133,6 +173,7 @@ export default function OperatorDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleValidationError, setScheduleValidationError] = useState("");
   const [busyAction, setBusyAction] = useState("");
   const [error, setError] = useState("");
 
@@ -177,6 +218,12 @@ export default function OperatorDashboard() {
     return () => window.clearTimeout(timer);
   }, [loadDashboard]);
 
+  useEffect(() => {
+    if (!loading && window.location.hash === "#patient-queue") {
+      document.getElementById("patient-queue")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [loading]);
+
   function startEditing(slot: ScheduleSlot) {
     setEditingSlotId(slot.id);
     setDraft({
@@ -186,16 +233,29 @@ export default function OperatorDashboard() {
       consultationFee: slot.consultationFee.toString(),
       mode: slot.mode,
     });
+    setScheduleValidationError("");
   }
 
   function clearDraft() {
     setEditingSlotId("");
     setDraft(blankDraft);
+    setScheduleValidationError("");
+  }
+
+  function updateDraft(changes: Partial<ScheduleDraft>) {
+    const nextDraft = { ...draft, ...changes };
+    setDraft(nextDraft);
+    setScheduleValidationError(validateSlotDraft(nextDraft));
   }
 
   async function saveSlot(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.date || !draft.startsAt || !draft.endsAt || !draft.consultationFee) {
+    const validationMessage = validateSlotDraft(draft);
+    if (validationMessage) {
+      setScheduleValidationError(validationMessage);
+      return;
+    }
+    if (!draft.date || !draft.startsAt || !draft.endsAt || !profile) {
       setError("Complete the date, start time, end time, and fee.");
       return;
     }
@@ -205,7 +265,7 @@ export default function OperatorDashboard() {
       const payload = {
         startsAt: toDhakaIso(draft.date, draft.startsAt),
         endsAt: toDhakaIso(draft.date, draft.endsAt),
-        consultationFee: Number(draft.consultationFee),
+        consultationFee: profile.consultationFee,
         mode: draft.mode,
       };
       await apiRequest<DataResponse<ScheduleSlot>>(
@@ -270,6 +330,23 @@ export default function OperatorDashboard() {
       await loadDashboard(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update this appointment.");
+    } finally {
+      setBusyAction("");
+    }
+  }
+
+  async function saveClinicalRecord(appointmentId: string, prescriptionText: string, consultationNotesText: string) {
+    setBusyAction(`${appointmentId}:clinical-record`);
+    setError("");
+    try {
+      await apiRequest(`/v1/operators/me/appointments/${encodeURIComponent(appointmentId)}/clinical-record`, {
+        method: "PATCH",
+        credentials: "include",
+        body: JSON.stringify({ prescriptionText, consultationNotesText }),
+      });
+      await loadDashboard(true);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not save the clinical record.");
     } finally {
       setBusyAction("");
     }
@@ -386,7 +463,7 @@ export default function OperatorDashboard() {
                 type="date"
                 required
                 value={draft.date}
-                onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))}
+                onChange={(event) => updateDraft({ date: event.target.value })}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
               />
             </div>
@@ -400,7 +477,7 @@ export default function OperatorDashboard() {
                   type="time"
                   required
                   value={draft.startsAt}
-                  onChange={(event) => setDraft((current) => ({ ...current, startsAt: event.target.value }))}
+                  onChange={(event) => updateDraft({ startsAt: event.target.value })}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                 />
               </div>
@@ -413,26 +490,31 @@ export default function OperatorDashboard() {
                   type="time"
                   required
                   value={draft.endsAt}
-                  onChange={(event) => setDraft((current) => ({ ...current, endsAt: event.target.value }))}
+                  onChange={(event) => updateDraft({ endsAt: event.target.value })}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
                 />
               </div>
             </div>
+            {scheduleValidationError && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                {scheduleValidationError}
+              </p>
+            )}
             <div>
               <label htmlFor="operator-slot-fee" className="mb-1.5 block text-sm font-medium text-slate-700">
                 Consultation fee ({profile.currency})
               </label>
               <input
                 id="operator-slot-fee"
-                type="number"
-                min="0.01"
-                max="1000000"
-                step="0.01"
-                required
-                value={draft.consultationFee}
-                onChange={(event) => setDraft((current) => ({ ...current, consultationFee: event.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                type="text"
+                readOnly
+                value={profile ? new Intl.NumberFormat("en-BD", { maximumFractionDigits: 2 }).format(profile.consultationFee) : ""}
+                aria-describedby="operator-slot-fee-help"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-slate-700"
               />
+              <p id="operator-slot-fee-help" className="mt-1.5 text-xs text-slate-500">
+                Uses the fee from this specialist&apos;s directory profile.
+              </p>
             </div>
             <div>
               <label htmlFor="operator-slot-mode" className="mb-1.5 block text-sm font-medium text-slate-700">
@@ -451,7 +533,7 @@ export default function OperatorDashboard() {
             <div className="flex flex-wrap gap-3">
               <button
                 type="submit"
-                disabled={savingSchedule}
+                disabled={savingSchedule || Boolean(scheduleValidationError)}
                 className="rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60"
               >
                 {savingSchedule ? "Saving…" : editingSlotId ? "Save changes" : "Create slot"}
@@ -518,13 +600,13 @@ export default function OperatorDashboard() {
         </div>
       </section>
 
-      <section aria-labelledby="queue-heading">
+      <section id="patient-queue" aria-labelledby="queue-heading">
         <h2 id="queue-heading" className="mb-4 flex items-center gap-2 text-2xl font-bold text-slate-950">
           <UserRound aria-hidden="true" className="text-teal-700" />
           My patients queue
         </h2>
         <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-          Patient medical-history and symptom records are not enabled in this phase. This queue shows only appointment contact details.
+          Optional medical history and symptoms are patient-provided for this appointment. Keep consultation notes and prescriptions relevant to the visit.
         </p>
         {appointments.length ? (
           <div className="grid gap-4">
@@ -534,6 +616,7 @@ export default function OperatorDashboard() {
                 appointment={appointment}
                 busyAction={busyAction}
                 onAction={updateAppointment}
+                onSaveRecord={saveClinicalRecord}
               />
             ))}
           </div>
@@ -561,12 +644,25 @@ function QueueCard({
   appointment,
   busyAction,
   onAction,
+  onSaveRecord,
 }: {
   appointment: QueueAppointment;
   busyAction: string;
   onAction: (id: string, action: "attendance" | "progress" | "payment", value?: string) => void;
+  onSaveRecord: (id: string, prescriptionText: string, consultationNotesText: string) => void;
 }) {
   const pending = appointment.consultationStatus === "pending";
+  const [prescriptionText, setPrescriptionText] = useState(appointment.prescriptionText);
+  const [consultationNotesText, setConsultationNotesText] = useState(appointment.consultationNotesText);
+  function downloadNotes() {
+    const content = `Consultation notes\nPatient: ${appointment.patient.name}\nDate: ${appointment.startsAt ? dhakaDateTime(appointment.startsAt) : "Unavailable"}\n\n${consultationNotesText}`;
+    const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `consultation-notes-${appointment.id}.txt`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -599,6 +695,22 @@ function QueueCard({
       </div>
       {appointment.feedbackRating !== null && (
         <p className="mt-3 text-sm text-amber-700">Patient rating: {appointment.feedbackRating}/5</p>
+      )}
+      {(appointment.patientMedicalHistory || appointment.patientSymptoms) && (
+        <div className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+          {appointment.patientMedicalHistory && <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Patient-provided medical history</h4><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{appointment.patientMedicalHistory}</p></div>}
+          {appointment.patientSymptoms && <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Patient-reported symptoms</h4><p className="mt-1 whitespace-pre-wrap text-sm text-slate-800">{appointment.patientSymptoms}</p></div>}
+        </div>
+      )}
+      {(appointment.consultationStatus === "in_progress" || appointment.consultationStatus === "completed") && (
+        <div className="mt-4 grid gap-3 border-t border-slate-100 pt-4">
+          <label className="block text-sm font-medium text-slate-700">Digital prescription<textarea value={prescriptionText} onChange={(event) => setPrescriptionText(event.target.value)} maxLength={5000} rows={3} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Medicine, dosage, and instructions" /></label>
+          <label className="block text-sm font-medium text-slate-700">Consultation notes<textarea value={consultationNotesText} onChange={(event) => setConsultationNotesText(event.target.value)} maxLength={10000} rows={4} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Findings and follow-up instructions" /></label>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => onSaveRecord(appointment.id, prescriptionText, consultationNotesText)} disabled={busyAction === `${appointment.id}:clinical-record`} className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50">{busyAction === `${appointment.id}:clinical-record` ? "Saving…" : "Save prescription & notes"}</button>
+            {consultationNotesText.trim() && <button type="button" onClick={downloadNotes} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Download consultation notes</button>}
+          </div>
+        </div>
       )}
       <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
         {pending && !appointment.attendanceStatus && (

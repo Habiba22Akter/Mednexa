@@ -13,6 +13,7 @@ export class DoctorSearchValidationError extends Error {
 }
 
 export interface DoctorSearchQuery {
+  search?: unknown;
   department?: unknown;
   location?: unknown;
   minFee?: unknown;
@@ -61,6 +62,7 @@ function escapeRegExp(value: string): string {
 }
 
 export async function searchDoctors(query: DoctorSearchQuery) {
+  const search = readString(query.search, "search");
   const department = readString(query.department, "department");
   const location = readString(query.location, "location");
   const minFee = readNumber(query.minFee, "minFee");
@@ -89,6 +91,15 @@ export async function searchDoctors(query: DoctorSearchQuery) {
   }
 
   const filters: Filter<Doctor> = {};
+  if (search) {
+    const expression = { $regex: escapeRegExp(search), $options: "i" };
+    filters.$or = [
+      { name: expression },
+      { department: expression },
+      { location: expression },
+      { clinicAffiliation: expression },
+    ];
+  }
   if (department) {
     filters.department = { $regex: escapeRegExp(department), $options: "i" };
   }

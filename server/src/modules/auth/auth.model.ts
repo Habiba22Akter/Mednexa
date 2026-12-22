@@ -223,3 +223,12 @@ export async function updateAuthAccountProfileImage(
     { returnDocument: "after" },
   );
 }
+
+export async function clearAuthAccountProfileImage(id: string): Promise<WithId<AuthAccount> | null> {
+  if (!ObjectId.isValid(id)) return null;
+  return getAccountsCollection().findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $unset: { profileImageUrl: "" }, $set: { updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+}

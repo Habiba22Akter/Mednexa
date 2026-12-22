@@ -10,6 +10,7 @@ import {
   getOperatorQueue,
   getOperatorSlots,
   removeOperatorSlot,
+  saveOperatorClinicalRecord,
   setOperatorAttendance,
   setOperatorProgress,
 } from "./operator.service.ts";
@@ -101,6 +102,17 @@ export async function updateProgress(req: Request, res: Response) {
   }
   return respondWithOperatorData(req, res, (operator) =>
     setOperatorProgress(operator, appointmentId, req.body?.consultationStatus),
+  );
+}
+
+export async function updateClinicalRecord(req: Request, res: Response) {
+  const appointmentId = req.params.appointmentId;
+  if (typeof appointmentId !== "string") {
+    res.status(400).json({ success: false, message: "A valid appointment ID is required." });
+    return;
+  }
+  return respondWithOperatorData(req, res, (operator) =>
+    saveOperatorClinicalRecord(operator, appointmentId, req.body),
   );
 }
 
