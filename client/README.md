@@ -1,6 +1,6 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa specialist-care platform. Its responsive shared navbar pairs the Mednexa name with a teal HeartPulse healthcare icon, links to Home, Find Specialists, Clinics & Departments, How It Works, and AI Health Assistant, and shows prominent Login and Register buttons when signed out. Login and registration support email/password and Google OAuth through the server; session JWTs are stored in HttpOnly cookies.
+The client is a Next.js App Router application for the Mednexa specialist-care platform. Its responsive shared navbar pairs the Mednexa name with a teal HeartPulse healthcare icon, links to Home, Find Specialists, Clinics & Departments, How It Works, and AI Health Assistant, and shows prominent Login and Register buttons when signed out. When signed in, it shows the user's avatar, name, role and verification badge, with a dropdown for role-specific dashboard and appointments/schedule options, profile settings, specialist/department links, and sign out. Dashboard, appointments/schedule, and profile pages are marked as coming soon until implemented. Login and registration support email/password and Google OAuth through the server; session JWTs are stored in HttpOnly cookies. Toast notifications include a close button.
 
 ## Local setup
 
@@ -11,7 +11,8 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Set `NEXT_PUBLIC_API_URL` in `.env.local` to the server API base URL, normally `http://localhost:5001/api`; keep the `/api` suffix.
+Open [http://localhost:3000](http://localhost:3000). By default, `.env.local` points the local frontend at the deployed API (`https://server-mocha-seven-g96ecy9hf6.vercel.app/api`). It must end in `/api`. To use a local backend instead, change it to `http://localhost:5001/api`.
+After changing `.env.local` or `server/.env`, restart the corresponding dev server so it reloads the environment.
 For JWT/email authentication and Google OAuth setup, follow the manual steps in [the server README](../server/README.md).
 
 ## Backend API currently available

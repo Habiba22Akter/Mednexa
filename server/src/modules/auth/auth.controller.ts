@@ -23,7 +23,8 @@ import {
 import type { AccountRole } from "./auth.model.ts";
 
 function getClientUrl() {
-  return (process.env.CLIENT_URL || "http://localhost:3000").replace(/\/$/, "");
+  const primaryClientUrl = process.env.CLIENT_URL?.split(",")[0]?.trim();
+  return (primaryClientUrl || "http://localhost:3000").replace(/\/$/, "");
 }
 
 function redirectToAuthError(

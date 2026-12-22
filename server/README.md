@@ -22,10 +22,10 @@ DB_USERNAME=your-atlas-username
 DB_PASSWORD=your-atlas-password
 MONGODB_URI=mongodb+srv://...
 PORT=5001
-CLIENT_URL=http://localhost:3000
+CLIENT_URL=https://client-five-black-11.vercel.app,http://localhost:3000
 GOOGLE_CLIENT_ID=your-google-oauth-client-id
 GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
-GOOGLE_CALLBACK_URL=http://localhost:5001/api/v1/auth/google/callback
+GOOGLE_CALLBACK_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback
 JWT_SECRET=at-least-32-random-bytes
 ```
 
@@ -39,24 +39,24 @@ Manual Google setup:
 
 1. In Google Cloud Console, configure the OAuth consent screen and add your account as a test user if the app remains in Testing.
 2. Create an OAuth 2.0 client with application type **Web application**.
-3. Add both `http://localhost:5001/api/v1/auth/google/callback` and (for deployment) `https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback` as authorized redirect URIs. Keep the local `.env` callback set to localhost and the server Vercel `GOOGLE_CALLBACK_URL` set to the deployed URL.
+3. Add `https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback` as an authorized redirect URI. Add `http://localhost:5001/api/v1/auth/google/callback` too only if testing Google OAuth against a local API.
 4. Copy the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`.
 5. Generate `JWT_SECRET` using the command above, then restart the API.
 
 Keep the client secret and JWT secret only in `server/.env`; never commit them or expose the Google client secret through `NEXT_PUBLIC_*`.
 
-In MongoDB Atlas, create a database user and allow the development machine in Network Access. Set `MONGODB_URI` to a valid complete Atlas connection string, or leave it empty to use the existing Atlas host with `DB_USERNAME` and `DB_PASSWORD` (do not enter a partial/placeholder URI). Ensure the client `.env.local` has `NEXT_PUBLIC_API_URL=http://localhost:5001/api`. Start the API with `npm run dev` from `server`, then start the client with `npm run dev` from `client`. The first successful account operation creates the `users` collection and its unique email/Google ID indexes.
+In MongoDB Atlas, create a database user and allow the development machine in Network Access. Set `MONGODB_URI` to a valid complete Atlas connection string, or leave it empty to use the existing Atlas host with `DB_USERNAME` and `DB_PASSWORD` (do not enter a partial/placeholder URI). The client `.env.local` uses the deployed API by default. Start only the client with `npm run dev` from `client` when using the deployed API. Start the server locally only when switching `NEXT_PUBLIC_API_URL` to `http://localhost:5001/api`. The first successful account operation creates the `users` collection and its unique email/Google ID indexes.
 
 ## Vercel environment setup
 
-Set these variables in the **server Vercel project** for Production (and Preview if used), then redeploy the server:
+Set these variables in the **server Vercel project** for Production (and Preview if used), then redeploy the server. Keep both origins in `CLIENT_URL` to allow the local client to call the deployed API:
 
-- `CLIENT_URL=https://client-five-black-11.vercel.app` (add additional trusted origins as a comma-separated list).
+- `CLIENT_URL=https://client-five-black-11.vercel.app,http://localhost:3000`.
 - `MONGODB_URI` to the complete Atlas connection string, or use `DB_USERNAME` and `DB_PASSWORD`.
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SECRET`.
 - `GOOGLE_CALLBACK_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback`.
 
-In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api` for Production and redeploy the client. The `/api` suffix is required because the Express app mounts its routes under `/api/v1`.
+In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api` for Production and redeploy the client. The `/api` suffix is required because the Express app mounts its routes under `/api/v1`. The local `.env.local` now uses this same deployed API URL so you do not need to switch it when moving between localhost and the live client.
 
 ## Available endpoints
 
@@ -81,7 +81,7 @@ Example:
 http://localhost:5001/api/v1/doctors?department=Cardiology&location=Dhaka&minFee=500&maxFee=1500&page=1&limit=10&sortBy=rating&sortOrder=desc
 ```
 
-The doctor and authentication data layers are organized as model → service → controller → route. The client origin defaults to `http://localhost:3000`; set `CLIENT_URL` for another frontend origin. Cross-origin API requests allow credentials for the configured client origin.
+The doctor and authentication data layers are organized as model → service → controller → route. `CLIENT_URL` accepts a comma-separated allowlist of exact frontend origins; its first origin is where Google sign-in redirects after callback. Cross-origin API requests allow credentials only for configured origins.
 
 ## Commands
 
