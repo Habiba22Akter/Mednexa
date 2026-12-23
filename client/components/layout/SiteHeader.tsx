@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HeartPulse } from "lucide-react";
 import AuthActions from "@/components/auth/AuthActions";
+import ThemeToggle from "@/components/layout/ThemeToggle";
 
 const navigation = [
   { label: "Home", href: "/" },
@@ -40,7 +41,8 @@ export default function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle />
           <AuthActions />
         </div>
       </div>

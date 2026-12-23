@@ -14,6 +14,7 @@ export interface Doctor {
   isSuspended?: boolean;
   isDemo?: boolean;
   profileImageUrl?: string;
+  registrationNumber?: string;
   currency?: string;
 }
 

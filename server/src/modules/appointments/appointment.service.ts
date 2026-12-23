@@ -473,86 +473,70 @@ export async function getPaymentReceipt(appointmentIdValue: string, patientIdVal
     new ObjectId(patientIdValue),
   );
   if (!appointment) throw new AuthRequestError("Appointment was not found.", 404);
-  if (appointment.status === "in_person_paid" && appointment.paidAt && appointment.paidBy) {
-    const [doctor, slot, patient] = await Promise.all([
-      findDoctorById(appointment.doctorId.toHexString()),
-      findAvailabilitySlot(appointment.slotId.toHexString()),
-      findAuthAccountById(patientIdValue),
-    ]);
-    const amount = new Intl.NumberFormat("en", {
-      style: "currency",
-      currency: appointment.currency.toUpperCase(),
-    }).format(appointment.amount / 100);
-    const html = `<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mednexa payment receipt</title>
-<style>body{font-family:Arial,sans-serif;color:#0f172a;margin:0;padding:40px;background:#f8fafc}.receipt{max-width:680px;margin:auto;padding:32px;background:white;border:1px solid #e2e8f0;border-radius:16px}h1{color:#0f766e}dl{display:grid;grid-template-columns:180px 1fr;gap:12px}dt{color:#475569}dd{margin:0;font-weight:600}@media print{body{padding:0;background:white}.receipt{border:0}}</style></head>
-<body><main class="receipt"><h1>Mednexa payment receipt</h1>
-<p>In-person payment recorded by the clinic.</p>
-<dl>
-<dt>Receipt reference</dt><dd>${appointment._id.toHexString()}</dd>
-<dt>Patient</dt><dd>${escapeHtml(patient?.name ?? "Patient")}</dd>
-<dt>Specialist</dt><dd>${escapeHtml(doctor?.name ?? "Specialist")}</dd>
-<dt>Clinic</dt><dd>${escapeHtml(doctor?.clinicAffiliation ?? doctor?.location ?? "Not specified")}</dd>
-<dt>Appointment time</dt><dd>${slot?.startsAt.toISOString() ?? "Unavailable"}</dd>
-<dt>Amount recorded</dt><dd>${escapeHtml(amount)}</dd>
-<dt>Payment method</dt><dd>In person</dd>
-<dt>Payment recorded at</dt><dd>${appointment.paidAt.toISOString()}</dd>
-</dl><p>Keep this receipt for your records.</p></main></body></html>`;
-    return {
-      type: "download" as const,
-      filename: `mednexa-receipt-${appointment._id.toHexString()}.html`,
-      html,
-    };
-  }
-  if (appointment.status !== "confirmed" || !appointment.stripeSessionId) {
+  if (!((appointment.status === "confirmed" && appointment.stripeSessionId) ||
+        (appointment.status === "in_person_paid" && appointment.paidAt && appointment.paidBy))) {
     throw new AuthRequestError("A receipt is not available for this appointment.", 404);
   }
+  const [doctor, slot, patient] = await Promise.all([
+    findDoctorById(appointment.doctorId.toHexString()),
+    findAvailabilitySlot(appointment.slotId.toHexString()),
+    findAuthAccountById(patientIdValue),
+  ]);
+  const money = (minor: number) => new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency: appointment.currency.toUpperCase(),
+  }).format(minor / 100);
+  const paidAt = appointment.paidAt ?? appointment.updatedAt;
+  const lines = [
+    "MEDNEXA CONSULTATION INVOICE",
+    `Receipt reference: ${appointment._id.toHexString()}`,
+    "Payment status: PAID",
+    `Patient: ${patient?.name ?? "Patient"}`,
+    `Specialist: ${doctor?.name ?? "Specialist"}`,
+    `Doctor registration number: ${doctor?.registrationNumber || "Not provided"}`,
+    `Clinic: ${doctor?.clinicAffiliation ?? doctor?.location ?? "Not specified"}`,
+    `Appointment time: ${slot?.startsAt.toISOString() ?? "Unavailable"}`,
+    `Consultation fee: ${money(appointment.amount)}`,
+    `Service fee: ${money(0)}`,
+    `Total paid: ${money(appointment.amount)}`,
+    `Payment method: ${appointment.mode === "in_person" ? "Paid at clinic" : "Stripe"}`,
+    `Payment confirmed at: ${paidAt.toISOString()}`,
+    "This invoice confirms payment for the appointment listed above.",
+  ];
+  return {
+    type: "pdf" as const,
+    filename: `mednexa-invoice-${appointment._id.toHexString()}.pdf`,
+    pdf: createSimplePdf(lines),
+  };
+}
 
-  const stripe = getStripeClient(false);
-  let session: Stripe.Checkout.Session;
-  try {
-    session = await stripe.checkout.sessions.retrieve(appointment.stripeSessionId);
-  } catch (error) {
-    console.error("Could not retrieve the appointment payment receipt:", error instanceof Error ? error.name : "Unknown error.");
-    throw new PaymentProviderError("The payment receipt could not be retrieved. Please try again.");
+function createSimplePdf(lines: string[]) {
+  const escapePdf = (value: string) => value
+    .normalize("NFKD")
+    .replace(/[^\x20-\x7E]/g, "?")
+    .replace(/([\\()])/g, "\\$1");
+  const commands = ["BT", "/F1 16 Tf", "50 790 Td", `(${escapePdf(lines[0])}) Tj`, "/F1 10 Tf"];
+  for (const line of lines.slice(1)) commands.push("0 -34 Td", `(${escapePdf(line)}) Tj`);
+  commands.push("ET");
+  const stream = commands.join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Length ${Buffer.byteLength(stream, "ascii")} >>\nstream\n${stream}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(Buffer.byteLength(pdf, "ascii"));
+    pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
   }
-  if (session.status !== "complete" || session.payment_status !== "paid") {
-    throw new AuthRequestError("A receipt is not available for this appointment.", 404);
-  }
-
-  const paymentIntentId =
-    typeof session.payment_intent === "string"
-      ? session.payment_intent
-      : session.payment_intent?.id;
-  if (!paymentIntentId) throw new AuthRequestError("A receipt is not available for this appointment.", 404);
-
-  let paymentIntent: Stripe.PaymentIntent;
-  try {
-    paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
-      expand: ["latest_charge"],
-    });
-  } catch (error) {
-    console.error("Could not retrieve the appointment payment charge:", error instanceof Error ? error.name : "Unknown error.");
-    throw new PaymentProviderError("The payment receipt could not be retrieved. Please try again.");
-  }
-
-  let charge: Stripe.Charge | null;
-  if (typeof paymentIntent.latest_charge === "string") {
-    try {
-      charge = await stripe.charges.retrieve(paymentIntent.latest_charge);
-    } catch (error) {
-      console.error("Could not retrieve the appointment receipt charge:", error instanceof Error ? error.name : "Unknown error.");
-      throw new PaymentProviderError("The payment receipt could not be retrieved. Please try again.");
-    }
-  } else {
-    charge = paymentIntent.latest_charge;
-  }
-
-  if (!charge?.receipt_url) {
-    throw new AuthRequestError("A receipt is not available for this appointment yet.", 404);
-  }
-  return { type: "redirect" as const, url: charge.receipt_url };
+  const xrefOffset = Buffer.byteLength(pdf, "ascii");
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return Buffer.from(pdf, "ascii");
 }
 
 export async function getPaymentReturnStatus(sessionId: string, patientIdValue: string) {

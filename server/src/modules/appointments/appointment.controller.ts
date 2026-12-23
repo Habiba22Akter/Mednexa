@@ -120,15 +120,11 @@ export async function getAppointmentReceipt(req: Request, res: Response) {
 
   try {
     const receipt = await getPaymentReceipt(appointmentId, patient.id);
-    if (receipt.type === "redirect") {
-      res.redirect(302, receipt.url);
-      return;
-    }
     res
       .status(200)
-      .type("html")
+      .type("application/pdf")
       .set("Content-Disposition", `attachment; filename="${receipt.filename}"`)
-      .send(receipt.html);
+      .send(receipt.pdf);
   } catch (error) {
     if (
       error instanceof AuthRequestError ||

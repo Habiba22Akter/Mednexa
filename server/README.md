@@ -93,7 +93,8 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `GET /api/v1/appointments/mine` lists the signed-in patient's appointments.
 - `PATCH /api/v1/appointments/mine/:appointmentId/feedback` records a one-time 1-5 rating after a consultation is completed.
 - `POST /api/v1/appointments/mine/:appointmentId/cancel` cancels a patient's pending appointment after verifying/expiring its Stripe session and releasing the held slot.
-- `GET /api/v1/appointments/mine/:appointmentId/receipt` downloads an in-person receipt or redirects the owning patient to a Stripe-issued receipt.
+- `GET /api/v1/appointments/mine/:appointmentId/receipt` downloads a PDF invoice for the owning patient after payment is confirmed. It includes appointment, doctor registration number (or notes when the profile has none), consultation fee, service fee, total, and payment confirmation.
+- `GET /api/v1/saved-specialists/mine` lists the signed-in patient's saved active specialists; `POST /api/v1/saved-specialists/mine` saves `{ "doctorId": "..." }`; `DELETE /api/v1/saved-specialists/mine/:doctorId` removes one. All three routes require a patient session.
 - `GET /api/v1/appointments/payment/:sessionId` returns the signed-in patient's payment state.
 - `POST /api/v1/payments/webhook` verifies Stripe signatures, saves Stripe PaymentIntent IDs and paid timestamps, and confirms or releases appointment slots. Checkout returns to `/appointments/payment/success`; cancellation returns to `/appointments/payment/cancel`. `/appointments/payment/fail` displays a failed-payment result for failed or delayed payment flows.
 - `GET /api/v1/operators/me` returns the verified operator's securely linked specialist profile.

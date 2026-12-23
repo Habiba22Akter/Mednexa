@@ -6,6 +6,7 @@ import Image from "next/image";
 import {
   CalendarClock,
   ChevronDown,
+  Heart,
   LayoutDashboard,
   LogOut,
   MapPinned,
@@ -275,6 +276,17 @@ export default function AuthActions() {
                 </span>
               </button>
             ))}
+            {user.role === "patient" && (
+              <Link
+                href="/dashboard/patient/saved-specialists"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 hover:text-teal-800 focus-visible:bg-slate-50 focus-visible:outline-none"
+              >
+                <Heart aria-hidden="true" size={17} className="text-slate-500" />
+                <span className="flex-1">Saved specialists</span>
+              </Link>
+            )}
             <Link
               href="/profile"
               role="menuitem"

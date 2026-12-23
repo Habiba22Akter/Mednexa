@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, MapPin, Star } from "lucide-react";
+import { BadgeCheck, Heart, MapPin, Star } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import { toast } from "sonner";
 
 interface Doctor {
   id: string;
@@ -93,6 +94,38 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
   const [totalDoctors, setTotalDoctors] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState("");
+  const [savedDoctorIds, setSavedDoctorIds] = useState<Set<string>>(new Set());
+  const [savingDoctorId, setSavingDoctorId] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiRequest<{ data: Doctor[] }>("/v1/saved-specialists/mine", { credentials: "include" })
+      .then((response) => setSavedDoctorIds(new Set(response.data.map((doctor) => doctor.id))))
+      .catch(() => undefined);
+  }, []);
+
+  async function toggleSavedDoctor(doctorId: string) {
+    if (savingDoctorId) return;
+    setSavingDoctorId(doctorId);
+    const wasSaved = savedDoctorIds.has(doctorId);
+    try {
+      await apiRequest(`/v1/saved-specialists/mine${wasSaved ? `/${encodeURIComponent(doctorId)}` : ""}`, {
+        method: wasSaved ? "DELETE" : "POST",
+        credentials: "include",
+        ...(!wasSaved ? { body: JSON.stringify({ doctorId }) } : {}),
+      });
+      setSavedDoctorIds((current) => {
+        const next = new Set(current);
+        if (wasSaved) next.delete(doctorId);
+        else next.add(doctorId);
+        return next;
+      });
+      toast.success(wasSaved ? "Specialist removed from saved list." : "Specialist saved to your list.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update saved specialists.");
+    } finally {
+      setSavingDoctorId(null);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -286,6 +319,16 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
                       </span>
                     )}
                   </div>
+                  <button
+                    type="button"
+                    disabled={savingDoctorId === doctor.id}
+                    onClick={() => void toggleSavedDoctor(doctor.id)}
+                    aria-pressed={savedDoctorIds.has(doctor.id)}
+                    className="mt-3 inline-flex items-center justify-center gap-2 rounded-lg border border-teal-200 px-4 py-2.5 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 disabled:opacity-60"
+                  >
+                    <Heart aria-hidden="true" size={16} className={savedDoctorIds.has(doctor.id) ? "fill-current" : ""} />
+                    {savedDoctorIds.has(doctor.id) ? "Saved specialist" : "Save specialist"}
+                  </button>
                   {doctor.isVerified ? (
                     <Link
                       href={`/appointments/book?doctorId=${encodeURIComponent(doctor.id)}`}
