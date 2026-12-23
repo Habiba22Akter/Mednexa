@@ -25,7 +25,7 @@ const specialties = [
 export default function HomePage() {
   return (
     <main className="bg-slate-50 text-slate-900">
-      <section className="relative overflow-hidden bg-gradient-to-br from-teal-50 via-white to-cyan-50">
+      <section className="theme-hero relative overflow-hidden bg-gradient-to-br from-teal-50 via-white to-cyan-50">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 sm:px-8 md:grid-cols-[1.15fr_0.85fr] md:py-28">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-teal-100 bg-white px-4 py-2 text-sm font-semibold text-teal-800">

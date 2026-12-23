@@ -48,12 +48,28 @@ html[data-theme="dark"] body {
   color: var(--foreground);
 }
 
+html[data-theme="dark"] .theme-hero {
+  background: linear-gradient(135deg, #0b1926 0%, #0b1220 58%, #0b2630 100%);
+}
+
 html[data-theme="dark"] :is(.bg-white, .bg-slate-50, .bg-slate-100) {
   background-color: #111c2e !important;
 }
 
 html[data-theme="dark"] :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700, .text-slate-600) {
   color: #dbe5f2 !important;
+}
+
+html[data-theme="dark"] :is(.text-slate-500, .text-slate-400) {
+  color: #aebed1 !important;
+}
+
+html[data-theme="dark"] :is(.text-teal-900, .text-teal-800, .text-teal-700, .text-teal-600) {
+  color: #5eead4 !important;
+}
+
+html[data-theme="dark"] :is(.bg-teal-50, .bg-cyan-50, .bg-teal-100) {
+  background-color: #12313a !important;
 }
 
 html[data-theme="dark"] :is(.border-slate-100, .border-slate-200, .border-slate-300) {

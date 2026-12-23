@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Toaster } from "sonner";
+import Script from "next/script";
 import SiteFooter from "@/components/layout/SiteFooter";
 import SiteHeader from "@/components/layout/SiteHeader";
 
@@ -22,11 +23,9 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("mednexa-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t}}catch{}`,
-          }}
-        />
+        <Script id="mednexa-theme-init" strategy="beforeInteractive">
+          {`try{var t=localStorage.getItem("mednexa-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t}}catch{}`}
+        </Script>
         <div className="flex min-h-screen flex-col">
           <SiteHeader />
           <div className="flex-1">{children}</div>
