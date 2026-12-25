@@ -26,6 +26,7 @@ type AppointmentStatus =
 
 interface AppointmentItem {
   id: string;
+  doctorId: string;
   doctorName: string;
   startsAt: string | null;
   status: AppointmentStatus;
@@ -224,6 +225,9 @@ function AppointmentCard({
             {item.consultationNotesText && <DetailRow label="Consultation notes" value={item.consultationNotesText} />}
           </dl>
           <div className="mt-5 flex flex-wrap gap-2">
+            <Link href={`/doctors/${encodeURIComponent(item.doctorId)}`} className="inline-flex items-center rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              View doctor
+            </Link>
             {canPay && (
               <button type="button" onClick={() => onPay(item.id)} disabled={paying || cancelling} className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
                 <CreditCard aria-hidden="true" size={16} /> {paying ? "Opening checkout…" : "Pay now"}

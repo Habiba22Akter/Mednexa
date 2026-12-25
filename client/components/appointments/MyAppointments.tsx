@@ -8,6 +8,7 @@ import { apiRequest } from "@/lib/api";
 
 interface AppointmentItem {
   id: string;
+  doctorId: string;
   doctorName: string;
   startsAt: string | null;
   status:
@@ -174,6 +175,7 @@ export default function MyAppointments() {
               {selected.consultationNotesText && <AppointmentDetail label="Consultation notes" value={selected.consultationNotesText} />}
             </dl>
             <div className="mt-5 flex flex-wrap gap-2">
+              <Link href={`/doctors/${encodeURIComponent(selected.doctorId)}`} className="inline-flex items-center rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">View doctor</Link>
               {selected.status === "pending_payment" && <button type="button" onClick={() => void payAppointment(selected.id)} disabled={busyId === selected.id} className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"><CreditCard aria-hidden="true" size={16} /> Pay now</button>}
               {(selected.status === "pending_payment" || selected.status === "in_person_unpaid") && <button type="button" onClick={() => void cancelAppointment(selected.id)} disabled={busyId === selected.id} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"><XCircle aria-hidden="true" size={16} /> Cancel appointment</button>}
             </div>
