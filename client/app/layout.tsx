@@ -21,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
         <Script id="mednexa-theme-init" strategy="beforeInteractive">
           {`try{var t=localStorage.getItem("mednexa-theme");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t}}catch{}`}

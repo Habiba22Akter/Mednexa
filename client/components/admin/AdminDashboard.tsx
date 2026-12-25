@@ -108,6 +108,7 @@ interface DashboardState {
   pendingDoctors: PageResult<DoctorListing>;
   allDoctors: PageResult<DoctorListing>;
   pendingOperators: PageResult<OperatorApplication>;
+  verifiedOperators: PageResult<OperatorApplication>;
   users: PageResult<AdminUser>;
   audit: AuditResult;
 }
@@ -148,7 +149,7 @@ export default function AdminDashboard() {
     if (refresh) setRefreshing(true);
     else setLoading(true);
     try {
-      const [overview, pendingDoctors, allDoctors, pendingOperators, users, audit] =
+      const [overview, pendingDoctors, allDoctors, pendingOperators, verifiedOperators, users, audit] =
         await Promise.all([
           apiRequest<ApiData<AdminOverview>>("/v1/admin/overview", { credentials: "include" }),
           apiRequest<ApiData<PageResult<DoctorListing>>>(
@@ -163,6 +164,10 @@ export default function AdminDashboard() {
             "/v1/admin/operators?status=pending&limit=100",
             { credentials: "include" },
           ),
+          apiRequest<ApiData<PageResult<OperatorApplication>>>(
+            "/v1/admin/operators?status=verified&limit=100",
+            { credentials: "include" },
+          ),
           apiRequest<ApiData<PageResult<AdminUser>>>("/v1/admin/users?role=all&limit=100", {
             credentials: "include",
           }),
@@ -175,6 +180,7 @@ export default function AdminDashboard() {
         pendingDoctors: pendingDoctors.data,
         allDoctors: allDoctors.data,
         pendingOperators: pendingOperators.data,
+        verifiedOperators: verifiedOperators.data,
         users: users.data,
         audit: audit.data,
       });
@@ -362,6 +368,10 @@ export default function AdminDashboard() {
     return statusMatches && departmentMatches && locationMatches && searchMatches;
   });
   const visibleOperators = state.pendingOperators.data.filter((operator) =>
+    `${operator.name} ${operator.email} ${operator.phoneNumber ?? ""} ${operator.linkedDoctor?.name ?? ""}`
+      .toLowerCase().includes(operatorSearch.trim().toLowerCase()),
+  );
+  const visibleVerifiedOperators = state.verifiedOperators.data.filter((operator) =>
     `${operator.name} ${operator.email} ${operator.phoneNumber ?? ""} ${operator.linkedDoctor?.name ?? ""}`
       .toLowerCase().includes(operatorSearch.trim().toLowerCase()),
   );
@@ -576,6 +586,52 @@ export default function AdminDashboard() {
           busy={busyAction === "operators"}
           onPage={(page) => void loadOperatorPage(page)}
         />
+      </section>
+
+      <section aria-labelledby="operator-link-heading">
+        <h2 id="operator-link-heading" className="mb-2 text-2xl font-bold text-slate-950">Verified operator links</h2>
+        <p className="mb-4 text-sm text-slate-600">Each operator account can manage one doctor listing, and each listing can have one operator. Reassigning an operator unlinks and un-verifies their previous listing.</p>
+        {visibleVerifiedOperators.length > 0 ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {visibleVerifiedOperators.map((operator) => (
+              <article key={operator.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-slate-950">{operator.name}</h3>
+                    <p className="mt-1 text-sm text-slate-600">{operator.email}</p>
+                    <p className="mt-2 text-sm text-slate-700">Currently linked: {operator.linkedDoctor ? `${operator.linkedDoctor.name} · ${operator.linkedDoctor.department}` : "No doctor listing"}</p>
+                  </div>
+                  <StatusBadge value="verified operator" />
+                </div>
+                <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor={`manage-link-${operator.id}`}>Verified doctor listing</label>
+                <select
+                  id={`manage-link-${operator.id}`}
+                  value={selectedDoctors[operator.id] ?? operator.linkedDoctor?.id ?? ""}
+                  onChange={(event) => setSelectedDoctors((current) => ({ ...current, [operator.id]: event.target.value }))}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-900"
+                >
+                  <option value="">Select a verified listing</option>
+                  {operator.linkedDoctor && !linkableDoctors.some((doctor) => doctor.id === operator.linkedDoctor?.id) && (
+                    <option value={operator.linkedDoctor.id} disabled>{operator.linkedDoctor.name} · currently unavailable</option>
+                  )}
+                  {linkableDoctors.map((doctor) => (
+                    <option key={doctor.id} value={doctor.id} disabled={doctor.operatorLinked && doctor.id !== operator.linkedDoctor?.id}>
+                      {doctor.name} · {doctor.department}{doctor.operatorLinked && doctor.id !== operator.linkedDoctor?.id ? " · linked to another operator" : ""}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={busyAction === operator.id || !(selectedDoctors[operator.id] ?? operator.linkedDoctor?.id) || (selectedDoctors[operator.id] ?? operator.linkedDoctor?.id) === operator.linkedDoctor?.id}
+                  onClick={() => void reviewOperator(operator, "verified")}
+                  className="mt-3 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Save doctor link
+                </button>
+              </article>
+            ))}
+          </div>
+        ) : <EmptyState>{operatorSearch ? "No verified operator links match your search." : "No verified operators to manage."}</EmptyState>}
       </section>
 
       <section aria-labelledby="users-heading">

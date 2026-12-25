@@ -219,7 +219,8 @@ export async function reviewOperatorApplication(operatorIdValue: string, body: u
   if (
     input.operatorStatus === "verified" &&
     linkedDoctor &&
-    (linkedDoctor.isVerified !== true || linkedDoctor.isSuspended === true)
+    (linkedDoctor.isVerified !== true || linkedDoctor.isSuspended === true) &&
+    (typeof input.doctorId !== "string" || input.doctorId === linkedDoctor._id.toHexString())
   ) {
     throw new AuthRequestError(
       "The linked doctor listing must be approved and active before verifying this operator.",
@@ -232,20 +233,35 @@ export async function reviewOperatorApplication(operatorIdValue: string, body: u
       throw new AuthRequestError("doctorId must identify a valid doctor listing.", 400);
     }
     const doctorId = new ObjectId(input.doctorId);
-    if (linkedDoctor && !linkedDoctor._id.equals(doctorId)) {
-      throw new AuthRequestError(
-        "This operator is already linked to another doctor profile. Set the application to pending before linking a different profile.",
-        409,
-      );
-    }
     const doctorProfile = await findDoctorById(input.doctorId);
     if (!doctorProfile) throw new AuthRequestError("Doctor listing was not found.", 404);
     if (doctorProfile.isVerified !== true || doctorProfile.isSuspended === true) {
       throw new AuthRequestError("Only an approved, active doctor listing can be linked to an operator.", 409);
     }
+    if (doctorProfile.operatorId && !doctorProfile.operatorId.equals(operatorId)) {
+      throw new AuthRequestError("This doctor listing is already linked to another operator.", 409);
+    }
+    if (linkedDoctor && !linkedDoctor._id.equals(doctorId)) {
+      await setDoctorOperatorLink(linkedDoctor._id, null);
+      try {
+        await setDoctorOperatorLink(doctorId, operatorId);
+      } catch (error) {
+        await setDoctorOperatorLink(linkedDoctor._id, operatorId);
+        if (error instanceof MongoServerError && error.code === 11000) {
+          throw new AuthRequestError("This doctor listing is already linked to another operator.", 409);
+        }
+        throw error;
+      }
+      await updateAdminDoctor(linkedDoctor._id, {
+        isVerified: false,
+        isSuspended: linkedDoctor.isSuspended === true,
+      });
+    }
     try {
-      const doctor = await setDoctorOperatorLink(doctorId, operatorId);
-      if (!doctor) throw new AuthRequestError("Doctor listing was not found.", 404);
+      if (!linkedDoctor || linkedDoctor._id.equals(doctorId)) {
+        const doctor = await setDoctorOperatorLink(doctorId, operatorId);
+        if (!doctor) throw new AuthRequestError("Doctor listing was not found.", 404);
+      }
     } catch (error) {
       if (error instanceof MongoServerError && error.code === 11000) {
         throw new AuthRequestError("This doctor or operator account is already linked elsewhere.", 409);

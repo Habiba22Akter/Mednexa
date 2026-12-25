@@ -111,7 +111,7 @@ In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-
 - `GET /api/v1/admin/doctors?status=pending|approved|all` lists doctor directory records for review.
 - `PATCH /api/v1/admin/doctors/:doctorId` approves/unverifies a listing or suspends/reactivates its public listing.
 - `GET /api/v1/admin/operators?status=pending|verified|rejected` lists operator applications.
-- `PATCH /api/v1/admin/operators/:operatorId` verifies/rejects an operator and may link an approved doctor profile.
+- `PATCH /api/v1/admin/operators/:operatorId` verifies/rejects an operator and may link or reassign an approved doctor profile. Links are one-to-one: one operator per doctor listing and one listing per operator. Reassigning an operator unlinks and un-verifies the prior listing.
 - `GET /api/v1/admin/users?role=patient|operator|admin|all` lists accounts without credential secrets.
 - `PATCH /api/v1/admin/users/:userId/role` changes a non-admin account between patient and operator.
 - `GET /api/v1/admin/transactions?page=1&limit=20` pages persisted appointment payment records (Stripe sessions and clinic-recorded payments).

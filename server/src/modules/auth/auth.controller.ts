@@ -112,9 +112,11 @@ export async function handleGoogleCallback(req: Request, res: Response) {
       redirectToAuthError(res, mode, "auth_not_configured");
       return;
     }
+    // Log the provider's short error message so local OAuth misconfiguration can
+    // be diagnosed without ever logging authorization codes, tokens, or secrets.
     console.error(
       "Google OAuth callback failed:",
-      error instanceof Error ? error.name : "Unknown error.",
+      error instanceof Error ? `${error.name}: ${error.message}` : "Unknown error.",
     );
     res.setHeader("Set-Cookie", cookies);
     redirectToAuthError(res, mode, "google_sign_in_failed");
