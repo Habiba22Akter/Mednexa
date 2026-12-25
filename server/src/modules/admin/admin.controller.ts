@@ -48,6 +48,12 @@ export async function getDoctors(req: Request, res: Response) {
 }
 
 export async function updateDoctor(req: Request, res: Response) {
+  const admin = getAdmin(req, res);
+  if (!admin) return;
+  if (admin.isDemoAccount) {
+    res.status(403).json({ success: false, message: "Demo admin accounts have read-only access." });
+    return;
+  }
   const doctorId = req.params.doctorId;
   if (typeof doctorId !== "string") {
     res.status(400).json({ success: false, message: "A valid doctor ID is required." });
@@ -61,6 +67,12 @@ export async function getOperators(req: Request, res: Response) {
 }
 
 export async function updateOperator(req: Request, res: Response) {
+  const admin = getAdmin(req, res);
+  if (!admin) return;
+  if (admin.isDemoAccount) {
+    res.status(403).json({ success: false, message: "Demo admin accounts have read-only access." });
+    return;
+  }
   const operatorId = req.params.operatorId;
   if (typeof operatorId !== "string") {
     res.status(400).json({ success: false, message: "A valid operator ID is required." });
@@ -74,6 +86,12 @@ export async function getUsers(req: Request, res: Response) {
 }
 
 export async function updateUserRole(req: Request, res: Response) {
+  const admin = getAdmin(req, res);
+  if (!admin) return;
+  if (admin.isDemoAccount) {
+    res.status(403).json({ success: false, message: "Demo admin accounts have read-only access." });
+    return;
+  }
   const userId = req.params.userId;
   if (typeof userId !== "string") {
     res.status(400).json({ success: false, message: "A valid user ID is required." });

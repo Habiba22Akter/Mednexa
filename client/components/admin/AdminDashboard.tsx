@@ -84,6 +84,8 @@ interface AdminUser {
   createdAt: string;
 }
 
+interface SessionResponse { authenticated: boolean; user: { isDemoAccount?: boolean } | null }
+
 interface Transaction {
   id: string;
   patient: string;
@@ -143,6 +145,7 @@ export default function AdminDashboard() {
   const [userSearch, setUserSearch] = useState("");
   const [transactionSearch, setTransactionSearch] = useState("");
   const [transactionStatusFilter, setTransactionStatusFilter] = useState("all");
+  const [readOnlyDemoAdmin, setReadOnlyDemoAdmin] = useState(false);
 
   const loadDashboard = useCallback(async (refresh = false) => {
     setError("");
@@ -197,6 +200,8 @@ export default function AdminDashboard() {
   }, [router]);
 
   useEffect(() => {
+    void apiRequest<SessionResponse>("/v1/auth/me", { credentials: "include" })
+      .then((response) => setReadOnlyDemoAdmin(response.user?.isDemoAccount === true));
     const timer = window.setTimeout(() => void loadDashboard(), 0);
     return () => window.clearTimeout(timer);
   }, [loadDashboard]);
@@ -396,6 +401,7 @@ export default function AdminDashboard() {
           </button>
         </div>
       )}
+      {readOnlyDemoAdmin && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">You are signed in as Demo Admin. You can review dashboard information, but linking specialists, reviewing listings, and changing user roles are disabled. Main admin accounts can perform these actions.</p>}
 
       <section aria-labelledby="overview-heading">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -561,7 +567,7 @@ export default function AdminDashboard() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={busyAction === application.id || !((selectedDoctors[application.id] ?? application.linkedDoctor?.id))}
+                  disabled={readOnlyDemoAdmin || busyAction === application.id || !((selectedDoctors[application.id] ?? application.linkedDoctor?.id))}
                     onClick={() => void reviewOperator(application, "verified")}
                     className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -569,7 +575,7 @@ export default function AdminDashboard() {
                   </button>
                   <button
                     type="button"
-                    disabled={busyAction === application.id}
+                    disabled={readOnlyDemoAdmin || busyAction === application.id}
                     onClick={() => void reviewOperator(application, "rejected")}
                     className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                   >
@@ -622,7 +628,7 @@ export default function AdminDashboard() {
                 </select>
                 <button
                   type="button"
-                  disabled={busyAction === operator.id || !(selectedDoctors[operator.id] ?? operator.linkedDoctor?.id) || (selectedDoctors[operator.id] ?? operator.linkedDoctor?.id) === operator.linkedDoctor?.id}
+                  disabled={readOnlyDemoAdmin || busyAction === operator.id || !(selectedDoctors[operator.id] ?? operator.linkedDoctor?.id) || (selectedDoctors[operator.id] ?? operator.linkedDoctor?.id) === operator.linkedDoctor?.id}
                   onClick={() => void reviewOperator(operator, "verified")}
                   className="mt-3 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -647,7 +653,7 @@ export default function AdminDashboard() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {visibleUsers.map((user) => (
-                <UserRow key={user.id} user={user} busy={busyAction === user.id} onRoleChange={changeUserRole} />
+                <UserRow key={user.id} user={user} busy={busyAction === user.id || readOnlyDemoAdmin} onRoleChange={changeUserRole} />
               ))}
               {visibleUsers.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-600">No users match your search.</td></tr>}
             </tbody>

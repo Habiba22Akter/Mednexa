@@ -5,6 +5,7 @@ import { requireClientOrigin } from "../../middleware/client-origin.middleware.t
 import {
   getCurrentSession,
   deleteCurrentProfileImage,
+  demoLogin,
   handleGoogleCallback,
   login,
   logout,
@@ -54,5 +55,6 @@ authRouter.post(
 authRouter.delete("/profile/avatar", requireClientOrigin, requireAuth, deleteCurrentProfileImage);
 authRouter.post("/register", requireClientOrigin, credentialRateLimit, register);
 authRouter.post("/login", requireClientOrigin, credentialRateLimit, login);
+authRouter.post("/demo-login", requireClientOrigin, credentialRateLimit, demoLogin);
 authRouter.post("/google", requireClientOrigin, googleStartRateLimit, startGoogleAuth);
 authRouter.post("/logout", requireClientOrigin, logout);

@@ -40,6 +40,7 @@ export interface PublicAuthAccount {
   name: string;
   email: string;
   role: AccountRole;
+  isDemoAccount?: boolean;
   operatorStatus?: "pending" | "verified" | "rejected";
   profileImageUrl?: string;
   bio?: string;
@@ -52,6 +53,7 @@ export function toPublicAuthAccount(account: WithId<AuthAccount>): PublicAuthAcc
     name: account.name,
     email: account.email,
     role: account.role,
+    isDemoAccount: account.isDemoAccount === true,
     operatorStatus: account.operatorStatus,
     profileImageUrl: account.profileImageUrl,
     bio: account.bio,
@@ -316,6 +318,39 @@ export async function loginWithPassword(input: unknown): Promise<WithId<AuthAcco
     throw new AuthRequestError("Invalid email or password.", 401);
   }
   return account;
+}
+
+export async function loginToDemoAccount(roleValue: unknown): Promise<WithId<AuthAccount>> {
+  if (roleValue !== "patient" && roleValue !== "operator" && roleValue !== "admin") {
+    throw new AuthRequestError("Choose a valid demo account role.", 400);
+  }
+  const role = roleValue as AccountRole;
+  const email = `demo.${role}@mednexa.local`;
+  const existing = await findAuthAccountByEmail(email);
+  if (existing) {
+    if (existing.isDemoAccount !== true || existing.role !== role) {
+      throw new AuthRequestError("This demo account email is already used by another account.", 409);
+    }
+    return existing;
+  }
+  const names = { patient: "Demo Patient", operator: "Demo Operator", admin: "Demo Admin" };
+  const passwordHash = await hash("MednexaDemo2026!", 12);
+  try {
+    return await createPasswordAccount({
+      name: names[role],
+      email,
+      passwordHash,
+      role,
+      isDemoAccount: true,
+      ...(role === "operator" ? { operatorStatus: "verified" } : {}),
+    });
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11000) {
+      const raced = await findAuthAccountByEmail(email);
+      if (raced?.isDemoAccount && raced.role === role) return raced;
+    }
+    throw error;
+  }
 }
 
 export async function signInWithGoogle(code: string, role: AccountRole) {

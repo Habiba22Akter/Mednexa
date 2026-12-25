@@ -10,6 +10,7 @@ export interface AuthAccount {
   name: string;
   email: string;
   role: AccountRole;
+  isDemoAccount?: boolean;
   operatorStatus?: OperatorStatus;
   profileImageUrl?: string;
   bio?: string;
@@ -97,6 +98,8 @@ export async function createPasswordAccount(input: {
   email: string;
   passwordHash: string;
   role: AccountRole;
+  isDemoAccount?: boolean;
+  operatorStatus?: OperatorStatus;
   profileImageUrl?: string;
 }): Promise<WithId<AuthAccount>> {
   await ensureIndexes();
@@ -104,7 +107,7 @@ export async function createPasswordAccount(input: {
   const now = new Date();
   const result = await accounts.insertOne({
     ...input,
-    ...(input.role === "operator" ? { operatorStatus: "pending" as const } : {}),
+    ...(input.role === "operator" ? { operatorStatus: input.operatorStatus ?? "pending" as const } : {}),
     createdAt: now,
     updatedAt: now,
   });

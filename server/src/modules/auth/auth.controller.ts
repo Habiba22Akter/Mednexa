@@ -11,6 +11,7 @@ import {
   getOAuthStateCookie,
   getSessionAccount,
   loginWithPassword,
+  loginToDemoAccount,
   removeProfileImage,
   readOAuthStateCookie,
   readSessionCookie,
@@ -155,6 +156,18 @@ export async function login(req: Request, res: Response) {
   try {
     assertSessionConfiguration();
     const account = await loginWithPassword(req.body);
+    const token = await createSessionToken(account._id.toHexString(), account.role);
+    res.setHeader("Set-Cookie", setSessionCookie(token));
+    res.status(200).json({ success: true, user: toPublicAuthAccount(account) });
+  } catch (error) {
+    handleCredentialError(res, error);
+  }
+}
+
+export async function demoLogin(req: Request, res: Response) {
+  try {
+    assertSessionConfiguration();
+    const account = await loginToDemoAccount(req.body?.role);
     const token = await createSessionToken(account._id.toHexString(), account.role);
     res.setHeader("Set-Cookie", setSessionCookie(token));
     res.status(200).json({ success: true, user: toPublicAuthAccount(account) });
