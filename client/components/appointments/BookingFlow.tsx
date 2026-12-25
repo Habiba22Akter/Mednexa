@@ -18,6 +18,8 @@ interface Doctor {
   isVerified: boolean;
   isDemo?: boolean;
   profileImageUrl?: string;
+  clinicAffiliation?: string;
+  registrationNumber?: string;
 }
 
 interface AvailabilitySlot {
@@ -157,20 +159,20 @@ export default function BookingFlow() {
   const canBookSelectedSlot =
     chosenSlot?.mode === "in_person" || checkoutEnabled;
   return (
-    <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+    <div className="grid gap-6">
       <p className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600 lg:col-span-2">
         Portfolio preview: provider details and appointment times shown here are illustrative.
       </p>
-      <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-start gap-4">
+      <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="flex flex-wrap items-start gap-5">
           <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-50 text-xl font-bold text-teal-800">
             {doctor.profileImageUrl ? (
               <Image src={doctor.profileImageUrl} alt="" fill unoptimized className="object-cover" />
             ) : doctor.name.charAt(0).toUpperCase()}
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-950">{doctor.name}</h2>
-            <p className="mt-1 text-sm font-medium text-teal-700">{doctor.department}</p>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-2xl font-bold text-slate-950">{doctor.name}</h2>
+            <p className="mt-1 font-medium text-teal-700">{doctor.department}</p>
             {doctor.isVerified && !doctor.isDemo && (
               <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                 <BadgeCheck aria-hidden="true" size={14} /> Verified
@@ -178,26 +180,30 @@ export default function BookingFlow() {
             )}
           </div>
         </div>
-        <p className="mt-5 flex items-center gap-2 text-sm text-slate-600">
-          <MapPin aria-hidden="true" size={16} /> {doctor.location}
-        </p>
-        {typeof doctor.rating === "number" && (
-          <p className="mt-2 flex items-center gap-2 text-sm text-slate-600">
-            <Star aria-hidden="true" size={16} className="fill-amber-400 text-amber-400" />
-            {doctor.rating.toFixed(1)}
-          </p>
-        )}
-        <p className="mt-5 border-t border-slate-100 pt-4 text-lg font-bold text-slate-900">
-          {new Intl.NumberFormat("en-BD", {
-            style: "currency",
-            currency: (doctor.currency ?? "BDT").toUpperCase(),
-            maximumFractionDigits: 2,
-          }).format(doctor.consultationFee)}{" "}
-          <span className="text-sm font-normal text-slate-500">/ consultation</span>
-        </p>
+        <dl className="mt-6 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Location</dt>
+            <dd className="mt-1 flex items-center gap-2 text-sm font-medium text-slate-800"><MapPin aria-hidden="true" size={16} className="shrink-0 text-teal-700" />{doctor.location}</dd>
+          </div>
+          {typeof doctor.rating === "number" && <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Patient rating</dt>
+            <dd className="mt-1 flex items-center gap-2 text-sm font-medium text-slate-800"><Star aria-hidden="true" size={16} className="fill-amber-400 text-amber-400" />{doctor.rating.toFixed(1)} / 5</dd>
+          </div>}
+          {doctor.clinicAffiliation && <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Clinic</dt><dd className="mt-1 text-sm font-medium text-slate-800">{doctor.clinicAffiliation}</dd></div>}
+          {doctor.registrationNumber && <div><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registration number</dt><dd className="mt-1 text-sm font-medium text-slate-800">{doctor.registrationNumber}</dd></div>}
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Consultation fee</dt>
+            <dd className="mt-1 text-lg font-bold text-slate-900">{new Intl.NumberFormat("en-BD", {
+              style: "currency",
+              currency: (doctor.currency ?? "BDT").toUpperCase(),
+              maximumFractionDigits: 2,
+            }).format(doctor.consultationFee)} <span className="text-sm font-normal text-slate-500">/ consultation</span></dd>
+          </div>
+        </dl>
+        {doctor.isDemo && <p className="mt-5 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">Sample specialist profile. Provider details and availability are illustrative.</p>}
       </article>
 
-      <form onSubmit={startCheckout} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <form onSubmit={startCheckout} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <h2 className="flex items-center gap-2 text-xl font-bold text-slate-950">
           <CalendarClock aria-hidden="true" className="text-teal-700" size={22} />
           Choose an available time

@@ -330,12 +330,20 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
                     {savedDoctorIds.has(doctor.id) ? "Saved specialist" : "Save specialist"}
                   </button>
                   {doctor.isVerified ? (
-                    <Link
-                      href={`/appointments/book?doctorId=${encodeURIComponent(doctor.id)}`}
-                      className="mt-4 rounded-lg bg-teal-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-teal-800"
-                    >
-                      View slots &amp; book
-                    </Link>
+                    <div className="mt-4 grid grid-cols-[auto_1fr] gap-2">
+                      <Link
+                        href={`/doctors/${encodeURIComponent(doctor.id)}`}
+                        className="rounded-lg border border-teal-200 px-4 py-2.5 text-center text-sm font-semibold text-teal-800 hover:bg-teal-50"
+                      >
+                        Details
+                      </Link>
+                      <Link
+                        href={`/appointments/book?doctorId=${encodeURIComponent(doctor.id)}`}
+                        className="rounded-lg bg-teal-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-teal-800"
+                      >
+                        View slots &amp; book
+                      </Link>
+                    </div>
                   ) : (
                     <p className="mt-4 rounded-lg bg-slate-50 px-4 py-2.5 text-center text-xs text-slate-600">
                       {doctor.isDemo ? "Sample listing" : "Booking is unavailable until this provider is verified."}
