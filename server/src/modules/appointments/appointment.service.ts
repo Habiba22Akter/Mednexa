@@ -7,6 +7,7 @@ import { findDoctorById } from "../doctors/doctors.model.ts";
 import {
   attachAppointmentToSlot,
   createAppointment,
+  type Appointment,
   findAppointmentBySlotId,
   findAppointmentById,
   findAppointmentByIdForPatient,
@@ -140,6 +141,45 @@ async function releaseExpiredHoldSafely(slotId: ObjectId, slotStatus: string, ho
 
   await setAppointmentStatus(appointment._id, "cancelled");
   await releaseSlotAfterPaymentExpiry(slotId, appointment._id);
+}
+
+async function reconcileStripeAppointment(appointment: Appointment & { _id: ObjectId }) {
+  if (appointment.status !== "pending_payment" || !appointment.stripeSessionId) {
+    return appointment.status;
+  }
+
+  try {
+    const session = await getStripeClient(false).checkout.sessions.retrieve(appointment.stripeSessionId);
+    if (session.status === "complete" && session.payment_status === "paid") {
+      const result = await markStripeAppointmentPaid(
+        appointment._id,
+        typeof session.payment_intent === "string"
+          ? session.payment_intent
+          : session.payment_intent?.id,
+      );
+      if (result.modifiedCount === 1) {
+        await updateSlotAfterPayment(appointment.slotId, appointment._id);
+        return "confirmed";
+      }
+      return (await findAppointmentById(appointment._id.toHexString()))?.status ?? appointment.status;
+    }
+
+    if (session.status === "expired") {
+      const result = await setAppointmentStatus(appointment._id, "cancelled");
+      if (result.modifiedCount === 1) {
+        await releaseSlotAfterPaymentExpiry(appointment.slotId, appointment._id);
+        return "cancelled";
+      }
+      return (await findAppointmentById(appointment._id.toHexString()))?.status ?? appointment.status;
+    }
+  } catch (error) {
+    console.error(
+      "Could not reconcile the Stripe appointment session:",
+      error instanceof Error ? error.name : "Unknown error.",
+    );
+  }
+
+  return appointment.status;
 }
 
 export async function createAppointmentCheckout(
@@ -310,7 +350,8 @@ export async function createAppointmentCheckout(
 export async function getMyAppointments(patientIdValue: string) {
   if (!ObjectId.isValid(patientIdValue)) return [];
   const appointments = await listPatientAppointments(new ObjectId(patientIdValue));
-  return Promise.all(appointments.map(async (appointment) => {
+  const statuses = await Promise.all(appointments.map((appointment) => reconcileStripeAppointment(appointment)));
+  return Promise.all(appointments.map(async (appointment, index) => {
     const [doctor, slot] = await Promise.all([
       findDoctorById(appointment.doctorId.toHexString()),
       findAvailabilitySlot(appointment.slotId.toHexString()),
@@ -322,7 +363,7 @@ export async function getMyAppointments(patientIdValue: string) {
       slotId: appointment.slotId.toHexString(),
       startsAt: slot?.startsAt.toISOString() ?? null,
       endsAt: slot?.endsAt.toISOString() ?? null,
-      status: appointment.status,
+      status: statuses[index] ?? appointment.status,
       consultationStatus: appointment.consultationStatus ?? "pending",
       prescriptionText: appointment.prescriptionText ?? "",
       consultationNotesText: appointment.consultationNotesText ?? "",
@@ -548,9 +589,10 @@ export async function getPaymentReturnStatus(sessionId: string, patientIdValue: 
     new ObjectId(patientIdValue),
   );
   if (!appointment) throw new AuthRequestError("Payment session was not found.", 404);
+  const status = await reconcileStripeAppointment(appointment);
   return {
     id: appointment._id.toHexString(),
-    status: appointment.status,
+    status,
   };
 }
 
