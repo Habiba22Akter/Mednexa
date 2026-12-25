@@ -2,6 +2,17 @@
 
 Express and TypeScript API for the Mednexa healthcare platform. MongoDB access uses the official `mongodb` Node.js driver.
 
+## Project links
+
+- **Live website:** [client-five-black-11.vercel.app](https://client-five-black-11.vercel.app/)
+- **Live API:** [server-mocha-seven-g96ecy9hf6.vercel.app](https://server-mocha-seven-g96ecy9hf6.vercel.app/)
+- **API health endpoint:** [api/v1/health](https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/health)
+- **Main GitHub repository:** [Habiba22Akter/Mednexa](https://github.com/Habiba22Akter/Mednexa)
+- **Client source:** [GitHub client folder](https://github.com/Habiba22Akter/Mednexa/tree/main/client)
+- **Server source:** [GitHub server folder](https://github.com/Habiba22Akter/Mednexa/tree/main/server)
+- **Project overview:** [root README](../README.md)
+- **Client setup:** [client README](../client/README.md)
+
 ## Local setup
 
 ```powershell
@@ -61,14 +72,32 @@ To add 18 fictional showcase specialists across six departments and several Bang
 
 ## Vercel environment setup
 
-Set these variables in the **server Vercel project** for Production (and Preview if used), then redeploy the server. Keep both origins in `CLIENT_URL` to allow the local client to call the deployed API:
+Deploy this monorepo as **two Vercel projects** connected to the same Git repository:
 
-- `CLIENT_URL=https://client-five-black-11.vercel.app,http://localhost:3000`.
-- `MONGODB_URI` to the complete Atlas connection string, or use `DB_USERNAME` and `DB_PASSWORD`.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `JWT_SECRET`.
-- `GOOGLE_CALLBACK_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback`.
+1. Create the client project with Root Directory `client`. Use the Next.js preset and default build settings.
+2. Create the API project with Root Directory `server`. Use the Node.js/Express preset and default build settings. The server project URL below is already used by the client configuration; replace it if Vercel gives you a different domain.
+3. In the server project's Vercel Settings → Environment Variables, add the shared server values listed below. Select Production and Preview as needed. Values are entered once per variable; Vercel applies them to the environments selected for that variable.
+4. In the client project's Vercel Settings → Environment Variables, set `NEXT_PUBLIC_API_URL` to the deployed API base URL, then redeploy the client.
+5. Update Google OAuth authorized origins/redirect URIs with the deployed client URL and API callback. Redeploy the API after changing its environment variables.
 
-In the **client Vercel project**, set `NEXT_PUBLIC_API_URL=https://server-mocha-seven-g96ecy9hf6.vercel.app/api` for Production and redeploy the client. The `/api` suffix is required because the Express app mounts its routes under `/api/v1`. Local development uses `http://localhost:5001/api` in `client/.env.local`; deployment URLs are kept here for production setup.
+| Variable | Local value | Vercel value |
+| --- | --- | --- |
+| Client `NEXT_PUBLIC_API_URL` | `http://localhost:5001/api` | `https://server-mocha-seven-g96ecy9hf6.vercel.app/api` |
+| Server `CLIENT_URL` | `http://localhost:3000` | `https://client-five-black-11.vercel.app` |
+| Server `GOOGLE_CALLBACK_URL` | `http://localhost:5001/api/v1/auth/google/callback` | `https://server-mocha-seven-g96ecy9hf6.vercel.app/api/v1/auth/google/callback` |
+
+Use your actual Vercel domains if these project aliases have changed. `CLIENT_URL` may contain a comma-separated list when the API must accept more than one browser origin; include `http://localhost:3000` only if local development needs to call the deployed API. The client API base must end in `/api`, since Express routes are mounted below `/api/v1`.
+
+Set these **shared server variables once** in the Vercel server project (do not duplicate them in client settings):
+
+- `MONGODB_URI` (or `DB_USERNAME` and `DB_PASSWORD`), `JWT_SECRET`
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- `IMGBB_API_KEY` if profile uploads are enabled
+- SMTP variables if support-ticket email is enabled
+- Stripe variables only for an eligible account and configured production webhook
+- `GEMINI_API_KEY` if the assistant integration is enabled
+
+`PORT` is local-only and is assigned by Vercel. `ALLOW_DEMO_SEED` must remain `false`; do not run the local seed script against production. `NEXT_PUBLIC_API_URL` is the only client environment variable required by this project. Do not put server secrets in the client project.
 
 ## Available endpoints
 
@@ -158,4 +187,4 @@ npm run build
 4. Configure SMTP and ImgBB production credentials and verify email/image delivery.
 5. Add the admin dashboard's existing Atlas-only admin provisioning workflow to a trusted operations runbook.
 6. Replace all fictional demo metrics, testimonials, providers, and availability with verified data.
-7. Add API tests and deploy the client/server with production environment settings.
+7. Add automated API tests and replace remaining fictional showcase content with verified provider data.
