@@ -7,6 +7,7 @@ import {
   cancelMyAppointment,
   createAppointmentCheckout,
   getMyAppointments,
+  getMyAppointmentCheckoutUrl,
   getPaymentReceipt,
   getPaymentReturnStatus,
   saveMyAppointmentFeedback,
@@ -57,6 +58,26 @@ export async function getAppointments(req: Request, res: Response) {
   if (!patient) return;
   const data = await getMyAppointments(patient.id);
   res.status(200).json({ success: true, data });
+}
+
+export async function payAppointment(req: Request, res: Response) {
+  const patient = getPatient(req, res);
+  if (!patient) return;
+  const appointmentId = req.params.appointmentId;
+  if (typeof appointmentId !== "string") {
+    res.status(400).json({ success: false, message: "A valid appointment ID is required." });
+    return;
+  }
+  try {
+    const data = await getMyAppointmentCheckoutUrl(appointmentId, patient.id);
+    res.status(200).json({ success: true, data });
+  } catch (error) {
+    if (error instanceof AuthRequestError || error instanceof PaymentConfigurationError || error instanceof PaymentProviderError) {
+      res.status(error.statusCode).json({ success: false, message: error.message });
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function submitAppointmentFeedback(req: Request, res: Response) {

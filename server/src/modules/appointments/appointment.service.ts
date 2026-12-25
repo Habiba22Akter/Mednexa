@@ -376,6 +376,33 @@ export async function getMyAppointments(patientIdValue: string) {
   }));
 }
 
+export async function getMyAppointmentCheckoutUrl(appointmentIdValue: string, patientIdValue: string) {
+  if (!ObjectId.isValid(appointmentIdValue) || !ObjectId.isValid(patientIdValue)) {
+    throw new AuthRequestError("A valid appointment is required.", 400);
+  }
+  const appointmentId = new ObjectId(appointmentIdValue);
+  const patientId = new ObjectId(patientIdValue);
+  const appointment = await findAppointmentByIdForPatient(appointmentId, patientId);
+  if (!appointment) throw new AuthRequestError("Appointment was not found.", 404);
+  if (appointment.status !== "pending_payment" || (appointment.mode ?? "online") !== "online") {
+    throw new AuthRequestError("This appointment is not awaiting online payment.", 409);
+  }
+  if (!appointment.stripeSessionId) {
+    throw new AuthRequestError("The payment session is still being initialized. Try again shortly.", 409);
+  }
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await getStripeClient(false).checkout.sessions.retrieve(appointment.stripeSessionId);
+  } catch {
+    throw new PaymentProviderError("The payment session could not be verified. Please try again.");
+  }
+  if (session.status !== "open" || !session.url) {
+    await reconcileStripeAppointment(appointment);
+    throw new AuthRequestError("This payment session has expired. Refresh your appointments and book again.", 409);
+  }
+  return { checkoutUrl: session.url };
+}
+
 export async function saveMyAppointmentFeedback(
   appointmentIdValue: string,
   patientIdValue: string,

@@ -8,6 +8,7 @@ import {
   getAppointmentReceipt,
   getAppointmentPaymentStatus,
   getAppointments,
+  payAppointment,
   submitAppointmentFeedback,
 } from "./appointment.controller.ts";
 
@@ -34,6 +35,13 @@ appointmentRouter.get(
   requireAuth,
   requireRoles("patient"),
   getAppointmentReceipt,
+);
+appointmentRouter.post(
+  "/mine/:appointmentId/pay",
+  requireClientOrigin,
+  requireAuth,
+  requireRoles("patient"),
+  payAppointment,
 );
 appointmentRouter.post(
   "/mine/:appointmentId/cancel",

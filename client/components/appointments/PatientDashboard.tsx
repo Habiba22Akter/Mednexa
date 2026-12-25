@@ -114,12 +114,16 @@ function AppointmentCard({
   item,
   now,
   cancelling,
+  paying,
   onCancel,
+  onPay,
 }: {
   item: AppointmentItem;
   now: number | null;
   cancelling: boolean;
+  paying: boolean;
   onCancel: (appointmentId: string) => void;
+  onPay: (appointmentId: string) => void;
 }) {
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -138,15 +142,28 @@ function AppointmentCard({
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <p className="font-semibold text-slate-800">{formatMoney(item.amount, item.currency)}</p>
         {(item.status === "pending_payment" || item.status === "in_person_unpaid") && (
-          <button
-            type="button"
-            onClick={() => onCancel(item.id)}
-            disabled={cancelling}
-            className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-60"
-          >
-            <XCircle aria-hidden="true" size={16} />
-            {cancelling ? "Cancelling…" : "Cancel appointment"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {item.status === "pending_payment" && (
+              <button
+                type="button"
+                onClick={() => onPay(item.id)}
+                disabled={paying || cancelling}
+                className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60"
+              >
+                <CreditCard aria-hidden="true" size={16} />
+                {paying ? "Opening checkout…" : "Pay now"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onCancel(item.id)}
+              disabled={cancelling || paying}
+              className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-60"
+            >
+              <XCircle aria-hidden="true" size={16} />
+              {cancelling ? "Cancelling…" : "Cancel appointment"}
+            </button>
+          </div>
         )}
       </div>
       {(item.prescriptionText || item.consultationNotesText) && (
@@ -165,6 +182,7 @@ export default function PatientDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [cancellingId, setCancellingId] = useState("");
+  const [payingId, setPayingId] = useState("");
   const [error, setError] = useState("");
   const [now, setNow] = useState<number | null>(null);
 
@@ -249,6 +267,22 @@ export default function PatientDashboard() {
       setError(reason instanceof Error ? reason.message : "Could not cancel this appointment.");
     } finally {
       setCancellingId("");
+    }
+  }
+
+  async function payAppointment(appointmentId: string) {
+    setPayingId(appointmentId);
+    setError("");
+    try {
+      const response = await apiRequest<{ success: boolean; data: { checkoutUrl: string } }>(
+        `/v1/appointments/mine/${encodeURIComponent(appointmentId)}/pay`,
+        { method: "POST", credentials: "include" },
+      );
+      window.location.assign(response.data.checkoutUrl);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not open payment checkout.");
+    } finally {
+      setPayingId("");
     }
   }
 
@@ -349,7 +383,9 @@ export default function PatientDashboard() {
                 item={item}
                 now={now}
                 cancelling={cancellingId === item.id}
+                paying={payingId === item.id}
                 onCancel={cancelAppointment}
+                onPay={payAppointment}
               />
             ))}
           </div>
@@ -370,7 +406,9 @@ export default function PatientDashboard() {
                   item={item}
                   now={now}
                   cancelling={false}
+                  paying={false}
                   onCancel={cancelAppointment}
+                  onPay={payAppointment}
                 />
                 {item.consultationStatus === "completed" && (
                   <FeedbackRating
