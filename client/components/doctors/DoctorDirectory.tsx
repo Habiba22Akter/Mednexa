@@ -266,7 +266,7 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
             <p className="font-semibold text-red-800">Could not load specialists</p>
             <p className="mt-2 text-sm text-red-700">{errorMessage}</p>
             <p className="mt-1 text-sm text-red-700">
-              Check that the backend is running and try your search again.
+              Please try your search again shortly.
             </p>
           </div>
         )}
@@ -295,7 +295,7 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
                     {doctor.isVerified && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                         <BadgeCheck aria-hidden="true" size={14} />
-                        {doctor.isDemo ? "Sample listing" : "Verified"}
+                        Verified
                       </span>
                     )}
                   </div>
@@ -346,7 +346,7 @@ export default function DoctorDirectory({ initialQuery }: { initialQuery: string
                     </div>
                   ) : (
                     <p className="mt-4 rounded-lg bg-slate-50 px-4 py-2.5 text-center text-xs text-slate-600">
-                      {doctor.isDemo ? "Sample listing" : "Booking is unavailable until this provider is verified."}
+                      Booking is unavailable until this provider is verified.
                     </p>
                   )}
                 </article>

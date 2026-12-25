@@ -1,6 +1,6 @@
 # Mednexa Client
 
-The client is a Next.js App Router application for the Mednexa healthcare-discovery portfolio project. A shared sticky navbar and footer appear on every route. The home page includes an animated specialist/city search, MongoDB-backed top-rated verified specialists, six interactive department cards, a four-step workflow, and clearly labeled fictional metrics and feedback. The doctors catalogue supports live text, department, and area filters, fee sorting, and booking links for available listings. About and Contact pages avoid claiming real provider partnerships or emergency services; contact submissions are saved as support tickets. Authenticated users can manage profile details and upload an avatar through the server-side ImgBB integration. The patient dashboard shows appointments and payment records, supports pending-booking cancellation, downloads receipts, and collects post-consultation ratings. The verified operator dashboard manages linked-specialist schedules, appointment progress, in-person payment records, and aggregated earnings/ratings. The admin dashboard reviews doctor/operator listings, manages patient/operator roles, and audits persisted Stripe/clinic payment records. License documents are not collected, SSLCommerz is not integrated, and admin role provisioning remains trusted-database-only. Patient medical history, symptom logs, prescriptions, and consultation-note attachments are not yet implemented. Online booking requires an eligible Stripe account and webhook; in-person slots are paid at the clinic. Sample specialist listings and appointment availability can be seeded locally.
+The client is a Next.js App Router application for the Mednexa healthcare-discovery platform. A shared sticky navbar and footer appear on every route. The home page includes an animated specialist/city search, MongoDB-backed top-rated verified specialists, six interactive department cards, and a four-step workflow. The doctors catalogue supports live text, department, and area filters, fee sorting, and booking links for available listings. Contact submissions are saved as support tickets. Authenticated users can manage profile details and upload an avatar through the server-side ImgBB integration. The patient dashboard shows appointments and payment records, supports pending-booking cancellation, downloads receipts, and collects post-consultation ratings. The verified operator dashboard manages linked-specialist schedules, appointment progress, in-person payment records, and aggregated earnings/ratings. The admin dashboard reviews doctor/operator listings, manages patient/operator roles, and audits persisted Stripe/clinic payment records. License documents are not collected, SSLCommerz is not integrated, and admin role provisioning remains trusted-database-only. Patient medical history, symptom logs, prescriptions, and consultation-note attachments are not yet implemented. Online booking requires an eligible Stripe account and webhook; in-person slots are paid at the clinic.
 
 The navbar shows Login/Register when signed out and the user's avatar, name, role, and verification badge when signed in. Its theme toggle persists the light/dark preference in browser storage. Patients can save verified specialists from the directory and manage them at `/dashboard/patient/saved-specialists`. Paid appointment receipts download as PDF invoices. Registration offers User (Patient) or Doctor / Operator; Admin is not a public role choice. Login and registration support email/password and Google OAuth through the server; session JWTs are stored in HttpOnly cookies. Passwords must be at least 6 characters and include an uppercase and lowercase letter. Toast notifications include a close button.
 
@@ -15,7 +15,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). The local `.env.local` should point to `http://localhost:5001/api`; it must end in `/api`. To intentionally use the deployed API, comment the local value and uncomment `https://server-mocha-seven-g96ecy9hf6.vercel.app/api` in `.env.local`.
 After changing `.env.local` or `server/.env`, restart the corresponding dev server so it reloads the environment.
-For MongoDB, Google OAuth, ImgBB, SMTP, sample listing data, and Stripe setup, follow [the server README](../server/README.md). Never place server secrets in a `NEXT_PUBLIC_*` variable.
+For MongoDB, Google OAuth, ImgBB, SMTP, listing data, and Stripe setup, follow [the server README](../server/README.md). Never place server secrets in a `NEXT_PUBLIC_*` variable.
 
 ## Backend API currently available
 
@@ -33,12 +33,12 @@ Read [the server README](../server/README.md) for backend setup, MongoDB configu
 
 ## Pages and next phases
 
-- `/` — Animated search, featured verified specialists, departments, workflow, and labeled demo trust content.
+- `/` — Animated search, featured verified specialists, departments, workflow, and care highlights.
 - `/doctors` — Search the doctors API by department, location, and fee range; verified profiles link to booking.
 - `/clinics-departments` — Browse supported department categories; clinic listings await provider data.
 - `/how-it-works` — Four-step discovery, slot selection, payment, and consultation workflow.
-- `/about` — Platform mission/vision and explicit demo disclosures; no real team or partner claims.
-- `/contact` — Ticket form, MongoDB storage, configured SMTP notification, demo map, and emergency-care notice.
+- `/about` — Platform mission, vision, and care discovery information.
+- `/contact` — Ticket form, MongoDB storage, configured SMTP notification, map, and emergency-care notice.
 - `/profile` — Authenticated name, phone, bio, and ImgBB avatar management.
 - `/dashboard/patient` — Authenticated patient appointments, cancellation of pending bookings, payment history, and Stripe receipts.
 - `/dashboard/operator` — Verified and securely linked operator schedule management and analytics.
@@ -48,7 +48,7 @@ Read [the server README](../server/README.md) for backend setup, MongoDB configu
 - `/ai-health-assistant` — Assistant information and safety notice; AI responses are not implemented yet.
 - `/login` and `/register` — Email/password sign-in and account creation, plus Google sign-in/account creation.
 
-Remaining phases: secure private license-document uploads/review; consent-based medical history, symptoms, prescriptions, and consultation notes; configure eligible Stripe/SMTP/ImgBB accounts; replace fictional demo data with verified content; AI integration; API tests and deployment verification.
+Remaining phases: secure private license-document uploads/review; consent-based medical history, symptoms, prescriptions, and consultation notes; configure eligible Stripe/SMTP/ImgBB accounts; AI integration; API tests and deployment verification.
 
 ## Validation
 

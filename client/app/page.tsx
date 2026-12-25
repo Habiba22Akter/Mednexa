@@ -8,7 +8,6 @@ import {
   HeartPulse,
   Stethoscope,
 } from "lucide-react";
-import BackendStatus from "@/components/common/BackendStatus";
 import FeaturedDoctors from "@/components/home/FeaturedDoctors";
 import HeroSearch from "@/components/home/HeroSearch";
 import TestimonialSlider from "@/components/home/TestimonialSlider";
@@ -64,8 +63,7 @@ export default function HomePage() {
             </div>
             <h2 className="mt-5 text-2xl font-bold">Care that starts with a clear next step</h2>
             <p className="mt-3 leading-7 text-slate-600">
-              Browse specialties and discover the services planned for the
-              Mednexa platform.
+              Browse specialties and discover care options in one place.
             </p>
             <Link
               href="/clinics-departments"
@@ -145,30 +143,19 @@ export default function HomePage() {
             ))}
           </ol>
           <p className="mt-4 text-xs leading-5 text-slate-500 md:col-start-2">
-            Demo workflow. Stripe checkout stays disabled until an eligible Stripe account and
-            credentials are configured.
+            Choose an available appointment time and complete the booking steps.
           </p>
         </div>
       </section>
 
       <section className="mx-auto grid max-w-7xl gap-6 px-5 py-16 sm:px-8 md:grid-cols-2 md:py-20">
         <div className="rounded-3xl bg-teal-800 p-7 text-white sm:p-9">
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-100">
-            Illustrative demo metrics
-          </p>
-          <h2 className="mt-2 text-2xl font-bold">A sample trust snapshot</h2>
-          <p className="mt-2 text-sm leading-6 text-teal-50">
-            Fictional values for this personal project demo, not Mednexa operating results.
-          </p>
+          <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-100">Our care at a glance</p>
+          <h2 className="mt-2 text-2xl font-bold">A better way to plan care</h2>
+          <p className="mt-2 text-sm leading-6 text-teal-50">Find specialists, manage appointments, and keep your care journey organized.</p>
           <div className="mt-7 grid grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-white/10 p-5">
-              <p className="text-3xl font-bold">10,000+</p>
-              <p className="mt-1 text-sm text-teal-50">Demo consultations</p>
-            </div>
-            <div className="rounded-2xl bg-white/10 p-5">
-              <p className="text-3xl font-bold">98.4%</p>
-              <p className="mt-1 text-sm text-teal-50">Sample satisfaction</p>
-            </div>
+            <div className="rounded-2xl bg-white/10 p-5"><p className="text-lg font-bold">Specialists</p><p className="mt-1 text-sm text-teal-50">Search by department and area</p></div>
+            <div className="rounded-2xl bg-white/10 p-5"><p className="text-lg font-bold">Appointments</p><p className="mt-1 text-sm text-teal-50">Keep booking details organized</p></div>
           </div>
         </div>
         <TestimonialSlider />
@@ -181,8 +168,7 @@ export default function HomePage() {
           </div>
           <h2 className="mt-5 text-2xl font-bold">AI Health Assistant</h2>
           <p className="mt-3 leading-7 text-slate-300">
-            Learn about the planned assistant and how it will complement—not
-            replace—professional medical care.
+            Explore general health information and get guidance for your questions.
           </p>
           <Link
             href="/ai-health-assistant"
@@ -192,13 +178,9 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-7 sm:p-9">
-          <h2 className="text-xl font-bold">Platform connection</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Current API availability for this local Mednexa installation.
-          </p>
-          <div className="mt-5 rounded-xl bg-slate-50 p-5">
-            <BackendStatus />
-          </div>
+          <h2 className="text-xl font-bold">Care starts with the right specialist</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Explore available specialists and choose a time that works for you.</p>
+          <Link href="/doctors" className="mt-5 inline-flex items-center gap-2 font-semibold text-teal-700 hover:text-teal-800">Find a specialist <ArrowRight aria-hidden="true" size={17} /></Link>
         </div>
       </section>
     </main>

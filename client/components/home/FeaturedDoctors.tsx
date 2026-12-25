@@ -56,9 +56,7 @@ export default function FeaturedDoctors() {
     <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-20" aria-labelledby="featured-doctors">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-700">
-            MongoDB featured list
-          </p>
+          <p className="text-sm font-bold uppercase tracking-[0.16em] text-teal-700">Recommended care</p>
           <h2 id="featured-doctors" className="mt-2 text-3xl font-bold text-slate-950">
             Featured medical specialists
           </h2>
@@ -68,9 +66,6 @@ export default function FeaturedDoctors() {
         </Link>
       </div>
 
-      <p className="mt-3 text-sm text-slate-600">
-        Sample profiles, fees, ratings, and availability are illustrative portfolio content.
-      </p>
 
       {status === "loading" && (
         <p className="mt-8 rounded-xl bg-white p-8 text-center text-slate-600">Loading featured specialists…</p>
@@ -103,11 +98,6 @@ export default function FeaturedDoctors() {
                   {doctor.isVerified && !doctor.isDemo && (
                     <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                       <BadgeCheck aria-hidden="true" size={14} /> Verified
-                    </span>
-                  )}
-                  {doctor.isDemo && (
-                    <span className="ml-2 mt-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                      Sample listing
                     </span>
                   )}
                 </div>

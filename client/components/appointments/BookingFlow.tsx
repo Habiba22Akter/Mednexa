@@ -160,9 +160,6 @@ export default function BookingFlow() {
     chosenSlot?.mode === "in_person" || checkoutEnabled;
   return (
     <div className="grid gap-6">
-      <p className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs leading-5 text-slate-600 lg:col-span-2">
-        Portfolio preview: provider details and appointment times shown here are illustrative.
-      </p>
       <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex flex-wrap items-start gap-5">
           <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-50 text-xl font-bold text-teal-800">
@@ -200,7 +197,6 @@ export default function BookingFlow() {
             }).format(doctor.consultationFee)} <span className="text-sm font-normal text-slate-500">/ consultation</span></dd>
           </div>
         </dl>
-        {doctor.isDemo && <p className="mt-5 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">Sample specialist profile. Provider details and availability are illustrative.</p>}
       </article>
 
       <form onSubmit={startCheckout} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">

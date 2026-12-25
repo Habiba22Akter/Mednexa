@@ -752,7 +752,6 @@ function DoctorReviewCard({
         </div>
         <StatusBadge value={doctor.isSuspended ? "suspended" : doctor.isVerified ? "verified" : "pending review"} />
       </div>
-      {doctor.isDemo && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Fictional demo listing; do not treat as a real application.</p>}
       <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
         {!doctor.isVerified && (
           <button type="button" disabled={busy} onClick={() => onAction(doctor, { isVerified: true })} className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50">

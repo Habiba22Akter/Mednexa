@@ -38,9 +38,6 @@ export default function DoctorsPage({ searchParams }: DoctorsPageProps) {
         <p className="mt-4 max-w-2xl leading-7 text-slate-600">
           Search available doctor listings by specialty, location, and consultation fee.
         </p>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-          Sample provider profiles, fees, ratings, and availability are illustrative portfolio content.
-        </p>
         <div className="mt-8">
           <Suspense
             fallback={

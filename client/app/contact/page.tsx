@@ -54,7 +54,7 @@ export default function ContactPage() {
               </p>
             </section>
             <p className="text-xs leading-5 text-slate-500">
-              Do not send sensitive medical information through this demo support form.
+              Do not send sensitive medical information through this support form.
             </p>
           </div>
         </div>

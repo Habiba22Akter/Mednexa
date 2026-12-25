@@ -10,7 +10,7 @@ import {
 
 export const metadata: Metadata = {
   title: "How It Works",
-  description: "  Learn about the Mednexa demo care discovery and appointment journey.",
+  description: "Learn about the Mednexa care discovery and appointment journey.",
 };
 
 const steps = [
@@ -26,7 +26,7 @@ const steps = [
   },
   {
     title: "Instant Payment",
-    description: "Secure payment checkout is planned; Stripe remains disabled until account eligibility and credentials are configured.",
+    description: "Pay online through secure checkout when available, or choose an in-person appointment and pay at the clinic.",
     icon: CreditCard,
   },
   {
@@ -47,8 +47,7 @@ export default function HowItWorksPage() {
           How Mednexa works
         </h1>
         <p className="mt-4 max-w-2xl leading-7 text-slate-600">
-          Discover a specialist, choose a demo availability slot, and review the planned
-          secure checkout and consultation steps.
+          Discover a specialist, choose an available appointment time, and complete your booking.
         </p>
         <ol className="mt-10 grid gap-5 md:grid-cols-2">
           {steps.map(({ title, description, icon: Icon }, index) => (
@@ -67,10 +66,6 @@ export default function HowItWorksPage() {
             </li>
           ))}
         </ol>
-        <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-          Demo notice: Sample providers and appointment times are fictional. Stripe payment checkout
-          is disabled until an eligible account and webhook are configured.
-        </p>
         <Link
           href="/doctors"
           className="mt-9 inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white transition hover:bg-teal-800"

@@ -78,7 +78,6 @@ export default function DoctorProfilePage({ params }: { params: Promise<{ doctor
                 {doctor.clinicAffiliation && <ProfileRow label="Clinic" value={doctor.clinicAffiliation} />}
                 {doctor.registrationNumber && <ProfileRow label="Registration number" value={doctor.registrationNumber} />}
                 <ProfileRow label="Consultation fee" value={new Intl.NumberFormat("en-BD", { style: "currency", currency: (doctor.currency ?? "BDT").toUpperCase() }).format(doctor.consultationFee)} />
-                {doctor.isDemo && <ProfileRow label="Profile note" value="Sample specialist profile" />}
               </dl>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href={`/appointments/book?doctorId=${encodeURIComponent(doctor.id || doctorId)}`} className="rounded-lg bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800">View slots &amp; book</Link>
