@@ -103,3 +103,4 @@ export async function updateUserRole(req: Request, res: Response) {
 export async function getTransactions(req: Request, res: Response) {
   return respond(req, res, () => getAdminPaymentAudit(req.query));
 }
+import type {} from "../../types/express.ts";

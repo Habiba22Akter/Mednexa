@@ -130,3 +130,4 @@ export async function recordInPersonPayment(req: Request, res: Response) {
 export async function getAnalytics(req: Request, res: Response) {
   return respondWithOperatorData(req, res, getOperatorAnalytics);
 }
+import type {} from "../../types/express.ts";

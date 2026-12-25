@@ -207,3 +207,4 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     res.status(500).json({ success: false, message: "Stripe webhook could not be processed." });
   }
 }
+import type {} from "../../types/express.ts";

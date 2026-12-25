@@ -37,3 +37,4 @@ export async function unsaveMine(req: Request, res: Response) {
   const id = patientId(req, res);
   if (id) await respond(res, () => deleteMySavedSpecialist(id, req.params.doctorId));
 }
+import type {} from "../../types/express.ts";

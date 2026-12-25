@@ -49,3 +49,4 @@ export function requireRoles(...allowedRoles: AccountRole[]): RequestHandler {
     next();
   };
 }
+import type {} from "../types/express.ts";
